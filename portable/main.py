@@ -208,7 +208,10 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool, ui_test: 
                         try:
                             speech = subprocess.Popen([sys.executable, "-c", "import pyttsx3,sys; e=pyttsx3.init(); e.say(sys.stdin.read()); e.runAndWait()"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                             if speech.stdin:
-                                speech.stdin.write(response[:2000].encode("utf-8"))
+                                speech_text=response
+                                if "\n\nСправка из Википедии" in response:speech_text=response.split("\n\nСправка из Википедии",1)[0]+" Источники показал в окне."
+                                elif response.startswith("Справка из Википедии"):speech_text="Нашёл справку. Источники и выдержки показал в окне."
+                                speech.stdin.write(speech_text[:2000].encode("utf-8"))
                                 speech.stdin.close()
                         except (OSError, ImportError):
                             status.set("Голос недоступен • текстовый ответ")

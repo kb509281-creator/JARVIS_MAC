@@ -43,7 +43,7 @@ def results(raw:bytes,lang:str):
         title=clean(title,18);snippet=clean(snippet,25)
         if title:result.append(Result(title,snippet,f'https://{lang}.wikipedia.org/?curid={pid}'))
     return result
-def fetch(q:str,cancel:threading.Event)->str:
+def fetch(q:str,cancel:threading.Event,summarize=None)->str:
     if cancel.is_set():return ''
     try:url=request_url(q)
     except ValueError as exc:return str(exc)
@@ -57,4 +57,10 @@ def fetch(q:str,cancel:threading.Event)->str:
         rows=results(raw,language(q))
     except (OSError,ValueError,TypeError,AttributeError):return 'Не удалось получить справку из Википедии. Можно отдельно открыть поиск в браузере.'
     if not rows:return 'В Википедии не нашёл подходящих результатов. Уточни тему.'
-    return 'Справка из Википедии (выдержки, не окончательная проверка фактов):\n'+'\n'.join(f'• {r.title}: {r.snippet}\n{r.url}' for r in rows)
+    evidence='Справка из Википедии (выдержки, не окончательная проверка фактов):\n'+'\n'.join(f'[{i}] {r.title}: {r.snippet}\n{r.url}' for i,r in enumerate(rows,1))
+    if summarize and not cancel.is_set():
+        try: answer=summarize(q,rows,cancel)
+        except (OSError,ValueError,TypeError,AttributeError):answer=None
+        if cancel.is_set():return ''
+        if answer:return 'Краткий ответ локального ИИ по найденным выдержкам: '+answer+'\n\n'+evidence
+    return evidence

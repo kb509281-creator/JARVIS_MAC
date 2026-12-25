@@ -36,20 +36,39 @@ func cleanReference(_ value:String,_ words:Int)->String{
     for (a,b) in [("&amp;","&"),("&quot;","\""),("&#39;","'"),("&lt;","<"),("&gt;",">"),("&nbsp;"," ")] {t=t.replacingOccurrences(of:a,with:b)}
     return String(t.split(whereSeparator:{$0.isWhitespace}).prefix(words).joined(separator:" ").prefix(220))
 }
-func referenceRows(_ data:Data,lang:String)throws->[String]{
+struct PublicReferenceItem {
+    let title:String, snippet:String, url:String
+}
+func referenceItems(_ data:Data,lang:String)throws->[PublicReferenceItem]{
     guard data.count<=262144,["ru","uk","en"].contains(lang) else{throw URLError(.dataLengthExceedsMaximum)}
     let result=try JSONDecoder().decode(ReferenceReply.self,from:data)
     return result.query.search.prefix(3).compactMap{row in
         guard (1...1_000_000_000_000).contains(row.pageid) else{return nil}
         let title=cleanReference(row.title,18),snippet=cleanReference(row.snippet,25)
         guard !title.isEmpty else{return nil}
-        return "• "+title+": "+snippet+"\nhttps://"+lang+".wikipedia.org/?curid="+String(row.pageid)
+        return PublicReferenceItem(title:title,snippet:snippet,url:"https://"+lang+".wikipedia.org/?curid="+String(row.pageid))
+    }
+}
+func referenceRows(_ data:Data,lang:String)throws->[String]{
+    try referenceItems(data,lang:lang).map{"• "+$0.title+": "+$0.snippet+"\n"+$0.url}
+}
+struct PublicReferenceSummary:Decodable {
+    let answer:String
+    let source_ids:[Int]
+    static let schema:[String:Any]=["type":"object","properties":["answer":["type":"string"],"source_ids":["type":"array","items":["type":"integer"],"minItems":1,"maxItems":3]],"required":["answer","source_ids"],"additionalProperties":false]
+    static func render(_ content:String,count:Int)->String? {
+        guard (1...3).contains(count),content.utf8.count<=8192,let data=content.data(using:.utf8),let obj=try? JSONDecoder().decode(Self.self,from:data) else{return nil}
+        let answer=obj.answer.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard (1...650).contains(answer.count),(1...3).contains(obj.source_ids.count),
+              obj.source_ids.allSatisfy({(1...count).contains($0)}),
+              answer.range(of:#"(?:https?://|www\.)"#,options:[.regularExpression,.caseInsensitive])==nil else{return nil}
+        return answer+" "+Set(obj.source_ids).sorted().map{"["+String($0)+"]"}.joined(separator:" ")
     }
 }
 final class ReferenceSessionDelegate:NSObject,URLSessionTaskDelegate,@unchecked Sendable{
     func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping @Sendable (URLRequest?) -> Void){completionHandler(nil)}
 }
-func getPublicReference(_ topic:String) async ->String {
+func getPublicReference(_ topic:String,summarize:((String,[PublicReferenceItem]) async ->String?)?=nil) async ->String {
     guard let url=referenceURL(topic) else{return "Укажи короткую публичную тему без личных данных, ссылок или паролей."}
     let configuration=URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForRequest=8;configuration.timeoutIntervalForResource=12
@@ -61,8 +80,11 @@ func getPublicReference(_ topic:String) async ->String {
     do {
         let (data,response)=try await session.data(for:request)
         guard let h=response as? HTTPURLResponse,h.statusCode==200,h.url==url else{return "Не удалось получить справку из Википедии."}
-        let rows=try referenceRows(data,lang:referenceLanguage(topic))
-        return rows.isEmpty ? "В Википедии не нашёл подходящих результатов. Уточни тему." : "Справка из Википедии (выдержки, не окончательная проверка фактов):\n"+rows.joined(separator:"\n")
+        let rows=try referenceItems(data,lang:referenceLanguage(topic))
+        guard !rows.isEmpty else{return "В Википедии не нашёл подходящих результатов. Уточни тему."}
+        let evidence="Справка из Википедии (выдержки, не окончательная проверка фактов):\n"+rows.enumerated().map{"["+String($0.offset+1)+"] "+$0.element.title+": "+$0.element.snippet+"\n"+$0.element.url}.joined(separator:"\n")
+        if let summarize=summarize,let answer=await summarize(topic,rows){return "Краткий ответ локального ИИ по найденным выдержкам: "+answer+"\n\n"+evidence}
+        return evidence
     } catch {return "Не удалось получить справку из Википедии. Можно отдельно открыть поиск в браузере."}
 }
 func testPublicReference() {
@@ -73,5 +95,8 @@ func testPublicReference() {
     precondition(publicReferenceIntent("узнай в интернете спектр света")=="спектр света")
     let raw=#"{"query":{"search":[{"pageid":42,"title":"Test","snippet":"<span>plain</span> &amp; text"}]}}"#
     precondition((try? referenceRows(Data(raw.utf8),lang:"en"))==["• Test: plain & text\nhttps://en.wikipedia.org/?curid=42"])
+    precondition(PublicReferenceSummary.render(#"{"answer":"Visible light.","source_ids":[1]}"#,count:1) == "Visible light. [1]")
+    precondition(PublicReferenceSummary.render(#"{"answer":"Visible light.","source_ids":[9]}"#,count:1)==nil)
+    precondition(PublicReferenceSummary.render(#"{"answer":"https://evil.example","source_ids":[1]}"#,count:1)==nil)
     print("PASS public reference query bounds, source citations and explicit intent")
 }
