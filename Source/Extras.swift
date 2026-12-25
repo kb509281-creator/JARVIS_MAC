@@ -87,7 +87,7 @@ func appBundleIDs(_ name:String)->[String] {
  case "почта","почту","почты","mail":return ["com.apple.mail"]
  case "календарь","календаря","calendar":return ["com.apple.iCal"]
  case "заметки","заметок","notes":return ["com.apple.Notes"]
- case "музыка","музыку","музыки","music":return ["com.apple.Music"]
+ case "музыка","музыку","музыки","music","apple music","эпл мьюзик","эпл мюзик","епл мьюзик","епл мюзик":return ["com.apple.Music"]
  case "калькулятора","калькулятор","calculator":return ["com.apple.calculator"]
  default:return apps[n].map{[$0]} ?? []
  }

@@ -1,0 +1,205 @@
+import Foundation
+import AppKit
+import ScreenCaptureKit
+import Vision
+import CoreGraphics
+import CoreText
+
+// Explicitly scoped queries and actions. No arbitrary automation or input injection.
+func contextIntent(_ phrase:String)->Action? {
+    let n=normalized(phrase)
+    guard !explicitInformationQuestion(n),!n.hasPrefix("не ") else{return nil}
+    if ["чуть потише","чутка потише","мне бы чутка потише","блин мне бы чутка потише","сделай потише","убавь звук","убавь громкость","потише"].contains(n){return .step(-10)}
+    if ["чуть погромче","чутка погромче","мне бы погромче","сделай погромче","прибавь звук","прибавь громкость","погромче"].contains(n){return .step(10)}
+    if ["какое приложение открыто","в каком я приложении","какая программа открыта","где я сейчас","что у меня открыто","какое приложение сейчас активно"].contains(n){return .currentApp}
+    if ["какие приложения открыты","какие программы запущены","список открытых приложений"].contains(n){return .runningApps}
+    for p in ["посмотри на экран","посмотри мой экран","посмотри на мое окно","посмотри активное окно","что на экране","что ты видишь","помоги с экраном","глянь на экран","что здесь не так","подскажи что на экране"] where n==p || n.hasPrefix(p+" ") {
+        return .screenHelp(String(n.dropFirst(p.count)).trimmingCharacters(in:.whitespaces))
+    }
+    let verbs=["открой ","найди ","поищи ","включи ","запусти "]
+    let music=["apple music","эпл мьюзик","эпл мюзик","епл мьюзик","епл мюзик","апл мьюзик","апл мюзик","apple музыке","в apple music","в эпл мьюзик","в эпл мюзик","в епл мьюзик","в епл мюзик"]
+    if let v=verbs.first(where:n.hasPrefix) {
+        let body=String(n.dropFirst(v.count))
+        for name in music.sorted(by:{$0.count>$1.count}) {
+            if body==name{return .open("музыку")}
+            var term:String?
+            if body.hasPrefix(name+" "){term=String(body.dropFirst(name.count+1))}
+            else if body.hasSuffix(" "+name){term=String(body.dropLast(name.count+1))}
+            if var q=term {
+                for p in ["найди ","поищи ","песни ","музыку ","трек ","плейлист "] where q.hasPrefix(p){q=String(q.dropFirst(p.count))}
+                guard !q.isEmpty,q.count<=160 else{return .clarify("Что найти в Apple Music?")}
+                if q=="хиты 90" || q=="хиты 90 х" || q=="хиты девяностых"{q="90s hits"}
+                return .musicSearch(q)
+            }
+        }
+    }
+    for p in ["переключись на ","перейди в ","вернись в ","покажи приложение "] where n.hasPrefix(p){
+        let name=String(n.dropFirst(p.count));if !name.isEmpty,name.count<=80{return .open(name)}
+    }
+    return nil
+}
+func appleMusicSearchURL(_ query:String,region:String="pl")->URL? {
+    guard !query.isEmpty,query.count<=160,region.range(of:#"^[a-z]{2}$"#,options:.regularExpression) != nil else{return nil}
+    return address("https://music.apple.com/"+region+"/search",["term":query])
+}
+@MainActor func openAppleMusicSearch(_ query:String) async ->String {
+    let region=Locale.current.region?.identifier.lowercased() ?? "pl"
+    guard let url=appleMusicSearchURL(query,region:region) ?? appleMusicSearchURL(query) else{return "Уточни, какую музыку найти."}
+    // Forward a catalog search, never start playback or purchase anything.
+    let workspace=NSWorkspace.shared
+    if let music=workspace.urlForApplication(withBundleIdentifier:"com.apple.Music") {
+        let native=URL(string:url.absoluteString.replacingOccurrences(of:"https://",with:"music://"))!
+        let opened: Bool=await withCheckedContinuation{c in
+            workspace.open([native],withApplicationAt:music,configuration:NSWorkspace.OpenConfiguration()){app,_ in c.resume(returning:app != nil)}
+        }
+        if opened{return "Открываю поиск Apple Music: "+query+"."}
+    }
+    return workspace.open(url) ? "Открываю поиск Apple Music в браузере: "+query+"." : "Не удалось открыть поиск Apple Music."
+}
+@MainActor func activeRegularApp()->NSRunningApplication?{
+    guard let app=NSWorkspace.shared.frontmostApplication,app.activationPolicy == .regular,
+          app.processIdentifier != ProcessInfo.processInfo.processIdentifier else{return nil}
+    return app
+}
+@MainActor func appNames()->[String]{
+    Array(Set(NSWorkspace.shared.runningApplications.filter{$0.activationPolicy == .regular && !$0.isTerminated}.compactMap{$0.localizedName})).sorted().prefix(30).map{$0}
+}
+// One frame, one app, only on request/opt-in wake. Never store image bytes to disk.
+struct WindowContext {
+    let app:String
+    let text:String
+    let capturedAt:Date
+    var fresh:Bool{Date().timeIntervalSince(capturedAt)<45}
+}
+enum WindowFault:LocalizedError {
+    case noApp,privateApp,permission,noWindow,empty
+    var errorDescription:String? {
+        switch self{
+        case .noApp:return "Открой окно нужной программы и обратись ко мне голосом."
+        case .privateApp:return "Это личное или защищённое приложение. Я не просматриваю его содержимое."
+        case .permission:return "Для просмотра окна разреши Jarvis «Запись экрана и системного звука» в настройках конфиденциальности macOS. Запись не ведётся."
+        case .noWindow:return "Не удалось определить видимое окно."
+        case .empty:return "В окне не найден читаемый текст. Я пока понимаю текст, а не произвольные изображения."
+        }
+    }
+}
+func privateWindow(_ bundle:String)->Bool {
+    let id=bundle.lowercased()
+    return ["telegram","discord","whatsapp","messages","ichat","mail","photos","password","keychain","1password","bitwarden","signal","bank","wallet"].contains{ id.contains($0) }
+}
+@MainActor func captureActiveWindow(_ app:NSRunningApplication?,requestPermission:Bool) async throws ->WindowContext {
+    guard let app=app,!app.isTerminated,let id=app.bundleIdentifier else{throw WindowFault.noApp}
+    guard !privateWindow(id) else{throw WindowFault.privateApp}
+    guard CGPreflightScreenCaptureAccess() else{
+        if requestPermission{_ = CGRequestScreenCaptureAccess()}
+        throw WindowFault.permission
+    }
+    let available=try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
+    let choices=available.windows.filter{$0.owningApplication?.processID==app.processIdentifier && $0.isOnScreen && $0.windowLayer==0 && $0.frame.width>150 && $0.frame.height>120}
+    guard let w=choices.first else{throw WindowFault.noWindow}
+    let cfg=SCStreamConfiguration()
+    let scale=min(2.0,2400.0/max(w.frame.width,w.frame.height))
+    cfg.width=max(1,Int(w.frame.width*scale));cfg.height=max(1,Int(w.frame.height*scale));cfg.showsCursor=false
+    let filter=SCContentFilter(desktopIndependentWindow:w)
+    let img=try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:cfg)
+    let text=try await Task.detached(priority:.userInitiated){try ocrText(img)}.value
+    guard !text.isEmpty else{throw WindowFault.empty}
+    return WindowContext(app:app.localizedName ?? "программа",text:String(redactWindowText(text).prefix(6500)),capturedAt:Date())
+}
+func redactWindowText(_ text:String)->String {
+    text.split(separator:"\n",omittingEmptySubsequences:false).map{line in
+        let n=line.lowercased()
+        if ["password","пароль","api key","api_key","secret key","access token","bearer ","private key","секретный ключ"].contains(where:{n.contains($0)}){return "[скрыта потенциально секретная строка]"}
+        return String(line)
+    }.joined(separator:"\n")
+}
+func ocrText(_ img:CGImage)throws->String{
+    let request=VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    let supported=(try? request.supportedRecognitionLanguages()) ?? []
+    let langs=["ru-RU","en-US","uk-UA","pl-PL"].filter(supported.contains)
+    if !langs.isEmpty{request.recognitionLanguages=langs}
+    request.usesLanguageCorrection=true
+    try VNImageRequestHandler(cgImage:img,options:[:]).perform([request])
+    return (request.results ?? []).compactMap{$0.topCandidates(1).first?.string}.joined(separator:"\n")
+}
+func testContextActions(){
+    precondition(parse("Джарвис, замени выделенный текст на Привет, мир!",voice:true) == .editSelection("Привет, мир!"))
+    precondition(parse("Джарвис, исправь выделенный текст",voice:true) == .polishSelection)
+    precondition(parse("Джарвис, блин, мне бы чутка потише",voice:true) == .step(-10))
+    precondition(!redactWindowText("Password: abc123").contains("abc123"))
+    precondition(parse("Джарвис открой епл мюзик песни хиты 90",voice:true) == .musicSearch("90s hits"))
+    precondition(parse("джарвис найди рок в Apple Music",voice:true) == .musicSearch("рок"))
+    precondition(parse("Джарвис открой Apple Music",voice:true) == .open("музыку"))
+    precondition(parse("Джарвис в каком я приложении",voice:true) == .currentApp)
+    precondition(parse("Джарвис какие приложения открыты",voice:true) == .runningApps)
+    precondition(parse("Джарвис посмотри на экран что здесь не так",voice:true) == .screenHelp("что здесь не так"))
+    precondition(parse("Джарвис как открыть apple music",voice:true) != .musicSearch("apple music"))
+    precondition(appleMusicSearchURL("90s hits")?.host=="music.apple.com")
+    precondition(URLComponents(url:appleMusicSearchURL("рок & поп")!,resolvingAgainstBaseURL:false)?.queryItems?.first?.value=="рок & поп")
+    precondition(privateWindow("ru.keepcoder.Telegram") && privateWindow("com.apple.Photos") && !privateWindow("com.apple.TextEdit"))
+    print("PASS natural music query, active context and privacy policy")
+}
+func testOCR(){
+    // Synthetic UI text only; no screenshot or microphone permissions needed.
+    let colorSpace=CGColorSpaceCreateDeviceRGB()
+    let ctx=CGContext(data:nil,width:900,height:240,bitsPerComponent:8,bytesPerRow:0,space:colorSpace,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.setFillColor(red:1,green:1,blue:1,alpha:1);ctx.fill(CGRect(x:0,y:0,width:900,height:240))
+    let attr=NSAttributedString(string:"Jarvis test window",attributes:[NSAttributedString.Key(kCTFontAttributeName as String):CTFontCreateWithName("Helvetica" as CFString,50,nil),NSAttributedString.Key(kCTForegroundColorAttributeName as String):CGColor(red:0,green:0,blue:0,alpha:1)])
+    ctx.textPosition=CGPoint(x:35,y:100);CTLineDraw(CTLineCreateWithAttributedString(attr),ctx)
+    let cg=ctx.makeImage()!
+    let result=try! ocrText(cg)
+    precondition(result.lowercased().contains("jarvis"),result)
+    print("PASS synthetic window OCR")
+}
+
+// Accessibility editing is opt-in and limited to the exact selected text.
+// It cannot save a document, type passwords, or send messages.
+struct SelectionEdit {
+    let element:AXUIElement
+    let app:NSRunningApplication
+    let original:String
+}
+@MainActor func currentSelection(_ app:NSRunningApplication?) throws ->SelectionEdit {
+    guard let app=app,!app.isTerminated,let id=app.bundleIdentifier else{throw WindowFault.noApp}
+    guard !privateWindow(id) else{throw WindowFault.privateApp}
+    if !AXIsProcessTrusted(){
+        let key=kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _=AXIsProcessTrustedWithOptions([key:true] as CFDictionary)
+        throw Fault("Разреши Jarvis «Универсальный доступ» в настройках конфиденциальности macOS. Затем выдели текст и повтори просьбу.")
+    }
+    let element=AXUIElementCreateApplication(app.processIdentifier)
+    var focused:CFTypeRef?
+    guard AXUIElementCopyAttributeValue(element,kAXFocusedUIElementAttribute as CFString,&focused) == .success,
+          let focused=focused,CFGetTypeID(focused)==AXUIElementGetTypeID() else{throw Fault("Не нашёл активное поле текста.")}
+    let field=focused as! AXUIElement
+    var settable:DarwinBoolean=false
+    guard AXUIElementIsAttributeSettable(field,kAXSelectedTextAttribute as CFString,&settable) == .success,settable.boolValue else{throw Fault("Это приложение не позволяет безопасно редактировать выделение через macOS.")}
+    var selected:CFTypeRef?
+    guard AXUIElementCopyAttributeValue(field,kAXSelectedTextAttribute as CFString,&selected) == .success,
+          let original=selected as? String,!original.isEmpty,original.count<=6000 else{throw Fault("Сначала выдели фрагмент текста до 6000 символов.")}
+    return SelectionEdit(element:field,app:app,original:original)
+}
+@MainActor func applySelection(_ selection:SelectionEdit,replacement:String)->String{
+    guard !replacement.isEmpty,replacement.count<=8000 else{return "Уточни текст замены."}
+    let alert=NSAlert();alert.messageText="Заменить выделенный текст в "+(selection.app.localizedName ?? "программе")+"?"
+    alert.informativeText=String(replacement.prefix(1200))+(replacement.count>1200 ? "…":"")+"\n\nТолько выделение. Файл автоматически не сохраняется."
+    alert.addButton(withTitle:"Заменить");alert.addButton(withTitle:"Отмена")
+    NSApp.activate(ignoringOtherApps:true)
+    guard alert.runModal() == .alertFirstButtonReturn else{return "Отменено."}
+    var current:CFTypeRef?
+    guard !selection.app.isTerminated,
+          AXUIElementCopyAttributeValue(selection.element,kAXSelectedTextAttribute as CFString,&current) == .success,
+          current as? String==selection.original else{return "Выделение изменилось. Ничего не заменил; выдели текст снова."}
+    let result=AXUIElementSetAttributeValue(selection.element,kAXSelectedTextAttribute as CFString,replacement as CFString)
+    return result == .success ? "Замена запрошена. Проверь текст в программе; файл не сохранял." : "Программа не приняла замену. Текст не изменён мной."
+}
+func replacementIntent(_ body:String,_ raw:String)->Action?{
+    if ["исправь выделенный текст","поправь выделенный текст","улучши выделенный текст","отредактируй выделенный текст"].contains(body){return .polishSelection}
+    let starts=["замени выделенный текст на ","замени выделенное слово на ","замени выделение на ","перепиши выделенный текст на "]
+    guard starts.contains(where:body.hasPrefix) else{return nil}
+    let pattern = #"(?i)(?:замени|перепиши)\s+(?:выделенный\s+текст|выделенное\s+слово|выделение)\s+на\s*[:\-]?\s*(.+)"#
+    guard let r=try? NSRegularExpression(pattern:pattern),let m=r.firstMatch(in:raw,range:NSRange(raw.startIndex...,in:raw)),let range=Range(m.range(at:1),in:raw) else{return .clarify("На какой текст заменить выделение?")}
+    let value=String(raw[range]).trimmingCharacters(in:.whitespacesAndNewlines)
+    return value.isEmpty || value.count>8000 ? .clarify("Уточни текст замены."):.editSelection(value)
+}
