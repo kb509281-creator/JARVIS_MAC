@@ -4,6 +4,8 @@
 Run on the release computer with the existing Jarvis signing key, never in CI.
 The --key option is optional for local, unsigned test packages only.
 """
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
