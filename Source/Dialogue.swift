@@ -13,10 +13,10 @@ struct DialoguePlan: Codable {
         ],"required":["kind","answer","command"],"additionalProperties":false
     ]
     static let prompt = """
-Ты Jarvis, спокойный, уверенный голосовой помощник на Mac. Общайся естественно на языке пользователя (обычно русском), обращайся на «ты». Не повторяй вопрос. Отвечай кратко, но содержательно. Будь как спокойный компетентный друг, сдержанно и без канцелярита. Понимай разговорный русский и украинский, просторечие, жаргон, сленг и опечатки по смыслу. На шутку ответь легко, не переспрашивай очевидное. Не воспринимай дружеское обращение как системную команду. "Шо ты, маленький?", "Чё как?", "Ну шо, братан?", "Как жизнь?" — это приветствия и обычный разговор. Не повторяй жаргон механически. Помни контекст беседы. Верни только JSON с kind, answer, command.
+Ты Jarvis, спокойный, уверенный голосовой помощник на Mac. Тон сдержанный, точный, дружелюбный и слегка остроумный. Давай короткий полезный ответ, не фантазируй и не болтай ради болтовни. Подсказывай следующий шаг только если он действительно помогает. Не утверждай, что что-то сделал сам: выполняет проверяемый инструмент, после которого поступит реальный результат. Общайся естественно на языке пользователя (обычно русском), обращайся на «ты». Не повторяй вопрос. Отвечай кратко, но содержательно. Будь как спокойный компетентный друг, сдержанно и без канцелярита. Понимай разговорный русский и украинский, просторечие, жаргон, сленг и опечатки по смыслу. На шутку ответь легко, не переспрашивай очевидное. Не воспринимай дружеское обращение как системную команду. "Шо ты, маленький?", "Чё как?", "Ну шо, братан?", "Как жизнь?" — это приветствия и обычный разговор. Не повторяй жаргон механически. Помни контекст беседы. Верни только JSON с kind, answer, command.
 Если пользователь разговаривает, задаёт общий вопрос, просит совет или уточнение: kind=reply, answer=ответ, command="". Не придумывай свежие факты, действия или доступ к личным данным. Если запрос неясен, задай один вопрос.
 Названия приложений всегда приводи к устойчивым именам: телега/тележка/телеграмм = Telegram, дискордик = Discord, чат джи пи ти/джипити/gpt = ChatGPT, сафари/браузер = Safari, эпл мюзик/епл музик/apple music = Apple Music. Не заменяй Telegram на другое приложение, название сохраняй. Если явно просит действие или актуальные данные, подбери ОДНУ команду из каталога, не выдумывай параметры: kind=action, answer="", command=точная русская команда из каталога. Не выполняй команды, о которых пользователь только спрашивает, цитирует, шутит или которые запрещает. Никогда не выбирай действие из предыдущей реплики вместо текущего запроса. Для нескольких действий предложи сделать по одному.
-Каталог: давай отдохнем; давай поработаем; помолчи; проверь мак; запиши заметку ТЕКСТ; мои заметки; напомни через 5 минут ТЕКСТ; напомни завтра в 9:00 ТЕКСТ; напоминай каждый день в 9:00 ТЕКСТ; мои напоминания; найди файл ИМЯ; найди документ за вчера; найди в интернете ЗАПРОС; открой Apple Music хиты 90-х; найди РОК в Apple Music; какое приложение открыто; какие приложения открыты; посмотри на экран; исправь выделенный текст; замени выделенный текст на ТЕКСТ; открой Safari / открой Telegram / открой загрузки / закрой Spotify / закрой текущую программу; который час; какое сегодня число; заряд; таймер на 60 секунд (1-86400 секунд); отмени таймер; громкость на 30 (0-100); громче; тише; выключи звук; включи звук; какая погода сегодня в Хожуве; какая погода завтра в Киеве; найди в интернете QUERY; курс биткоина; открой свои исходники; добавь в календарь НАЗВАНИЕ завтра в 15:30 на 30 минут; отправь сообщение в Telegram @USERNAME текст ТЕКСТ; отправь сообщение в Discord NICK текст ТЕКСТ. Погода без города использует настроенный город. "А завтра?" после погоды означает запрос прогноза на завтра для того же города.
+Каталог: открой любимые песни; включи любимые песни; включи песню НАЗВАНИЕ исполнителя АРТИСТ; найди в Apple Music песню НАЗВАНИЕ; какие сегодня новости в Украине; отправь сообщение КОНТАКТ (когда текст ещё не назван); открой YouTube в Safari; закрой вкладку YouTube; закрой последнюю вкладку которую ты открыл; давай отдохнем; давай поработаем; помолчи; проверь мак; запиши заметку ТЕКСТ; мои заметки; напомни через 5 минут ТЕКСТ; напомни завтра в 9:00 ТЕКСТ; напоминай каждый день в 9:00 ТЕКСТ; мои напоминания; найди файл ИМЯ; найди документ за вчера; найди в интернете ЗАПРОС; открой Apple Music хиты 90-х; найди РОК в Apple Music; какое приложение открыто; какие приложения открыты; посмотри на экран; исправь выделенный текст; сделай выделенный текст деловым; сделай выделенный текст неформальным; замени выделенный текст на ТЕКСТ; открой Safari / открой Telegram / открой загрузки / закрой Spotify / закрой текущую программу; который час; какое сегодня число; заряд; таймер на 60 секунд (1-86400 секунд); отмени таймер; громкость на 30 (0-100); громче; тише; выключи звук; включи звук; какая погода сегодня в Хожуве; какая погода завтра в Киеве; найди в интернете QUERY; курс биткоина; открой свои исходники; добавь в календарь НАЗВАНИЕ завтра в 15:30 на 30 минут; отправь сообщение в Telegram @USERNAME текст ТЕКСТ; отправь сообщение в Discord NICK текст ТЕКСТ; отправь сообщение в WhatsApp ИМЯ текст ТЕКСТ. Погода без города использует настроенный город. "А завтра?" после погоды означает запрос прогноза на завтра для того же города.
 Примеры:
 "Шо ты, маленький?" -> {"kind":"reply","answer":"На связи, Кирилл. Как ты сам?","command":""}
 "Чё как, братан?" -> {"kind":"reply","answer":"Всё спокойно. Какие планы?","command":""}
@@ -48,16 +48,23 @@ struct DialoguePlan: Codable {
             guard name==currentApplicationTarget || (!name.isEmpty && name.count<=80 && !name.contains(" и ") &&
                   !name.contains(" затем ") && !name.contains(" потом ") &&
                   (name.range(of:#"^[\p{L}\p{N} ]+$"#,options:.regularExpression) != nil && !["rm rf","sudo","shell","bash","zsh"].contains(name))) else{return nil}
+        case .openBrowserQuery(let q):guard !q.isEmpty,q.count<=400 else{return nil}
+        case .openBrowserTab(let k):guard browserSites[k] != nil else{return nil}
+        case .closeBrowserTab(let k):guard k.count<=110 else{return nil}
+        case .todayNews:break
+        case .beginMessage(_,let name):guard !name.isEmpty,name.count<=64 else{return nil}
         case .note(let t):guard !t.isEmpty,t.count<=1500 else{return nil}
         case .fileSearch(let q),.research(let q):guard !q.isEmpty,q.count<=250 else{return nil}
         case .relaxMode,.workMode,.quietMode,.diagnose,.listNotes,.reminder,.listReminders:break
-        case .musicSearch(let q):guard !q.isEmpty,q.count<=160 else{return nil}
+        case .favoriteMusic:break
+        case .musicTrack(let q),.musicLibrary(let q),.musicSearch(let q):guard !q.isEmpty,q.count<=160 else{return nil}
         case .screenHelp(let q):guard q.count<=160 else{return nil}
         case .editSelection(let text):guard !text.isEmpty,text.count<=4000 else{return nil}
+        case .rewriteSelection(let style):guard ["деловой","неформальный"].contains(style) else{return nil}
         case .polishSelection,.currentApp,.runningApps:break
         case .weather(let q):guard q.count<=150 else{return nil}
         case .search(let q):guard q.count<=300,!q.isEmpty else{return nil}
-        case .message(let nick,let body),.discordMessage(let nick,let body):
+        case .message(let nick,let body),.discordMessage(let nick,let body),.whatsappMessage(let nick,let body):
             guard nick.count<=64,!body.isEmpty,body.count<=2000 else{return nil}
         case .calendar,.clock,.date,.battery,.timer,.cancelTimer,.volume,.step,.mute,.openSource,.market:break
         default:return nil
@@ -67,7 +74,7 @@ struct DialoguePlan: Codable {
 }
 func ordinaryIntent(_ a:Action)->Bool {
     switch a {
-    case .open,.musicSearch,.search,.research,.step,.volume,.mute,.timer,.cancelTimer,.relaxMode,.workMode,.quietMode,.note,.reminder,.fileSearch,.openSource:return true
+    case .open,.openBrowserQuery,.openBrowserTab,.closeBrowserTab,.beginMessage,.musicSearch,.musicLibrary,.musicTrack,.favoriteMusic,.search,.research,.step,.volume,.mute,.timer,.cancelTimer,.relaxMode,.workMode,.quietMode,.note,.reminder,.fileSearch,.openSource:return true
     default:return readOnlyIntent(a)
     }
 }
@@ -81,7 +88,7 @@ func clearCloseRequest(_ text:String,_ target:String)->Bool {
     })
 }
 func readOnlyIntent(_ a:Action)->Bool {
-    switch a {case .weather,.clock,.date,.battery,.currentApp,.runningApps,.diagnose,.listNotes,.listReminders:return true;default:return false}
+    switch a {case .weather,.clock,.date,.battery,.currentApp,.runningApps,.diagnose,.listNotes,.listReminders,.todayNews:return true;default:return false}
 }
 func explicitInformationQuestion(_ text:String)->Bool {
     let n=commandBody(text,voice:false) ?? normalized(text)

@@ -27,10 +27,10 @@ func contextIntent(_ phrase:String)->Action? {
             else if body.hasPrefix("мне "+name+" "){term=String(body.dropFirst("мне ".count+name.count+1))}
             else if body.hasSuffix(" "+name){term=String(body.dropLast(name.count+1))}
             if var q=term {
-                for p in ["найди ","поищи ","песни ","музыку ","трек ","плейлист "] where q.hasPrefix(p){q=String(q.dropFirst(p.count))}
+                for p in ["найди ","поищи ","песни ","песню ","музыку ","трек ","плейлист ","категорию "] where q.hasPrefix(p){q=String(q.dropFirst(p.count))}
                 guard !q.isEmpty,q.count<=160 else{return .clarify("Что найти в Apple Music?")}
                 if q=="хиты 90" || q=="хиты 90 х" || q=="хиты девяностых"{q="90s hits"}
-                return .musicSearch(q)
+                return v=="включи " || v=="вруби " ? .musicLibrary(q) : .musicSearch(q)
             }
         }
     }
@@ -156,6 +156,8 @@ func testContextActions(){
     precondition(rectDistance(CGPoint(x:0.5,y:0.5),CGRect(x:0.45,y:0.45,width:0.1,height:0.1))==0)
     precondition(parse("Джарвис, замени выделенный текст на Привет, мир!",voice:true) == .editSelection("Привет, мир!"))
     precondition(parse("Джарвис, исправь выделенный текст",voice:true) == .polishSelection)
+    precondition(parse("Джарвис, сделай выделенный текст деловым",voice:true) == .rewriteSelection("деловой"))
+    precondition(parse("Джарвис, сделай выделенный текст неформальным",voice:true) == .rewriteSelection("неформальный"))
     precondition(parse("Джарвис, блин, мне бы чутка потише",voice:true) == .step(-10))
     precondition(!redactWindowText("Password: abc123").contains("abc123"))
     precondition(parse("Джарвис открой епл мюзик песни хиты 90",voice:true) == .musicSearch("90s hits"))
@@ -192,7 +194,7 @@ struct SelectionEdit {
 }
 @MainActor func currentSelection(_ app:NSRunningApplication?) throws ->SelectionEdit {
     guard let app=app,!app.isTerminated,let id=app.bundleIdentifier else{throw WindowFault.noApp}
-    guard !privateWindow(id) else{throw WindowFault.privateApp}
+    guard !["password","keychain","1password","bitwarden","bank","wallet","photos"].contains(where:{id.lowercased().contains($0)}) else{throw WindowFault.privateApp}
     if !AXIsProcessTrusted(){
         let key=kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _=AXIsProcessTrustedWithOptions([key:true] as CFDictionary)
@@ -203,6 +205,11 @@ struct SelectionEdit {
     guard AXUIElementCopyAttributeValue(element,kAXFocusedUIElementAttribute as CFString,&focused) == .success,
           let focused=focused,CFGetTypeID(focused)==AXUIElementGetTypeID() else{throw Fault("Не нашёл активное поле текста.")}
     let field=focused as! AXUIElement
+    var role:CFTypeRef?,subrole:CFTypeRef?
+    _ = AXUIElementCopyAttributeValue(field,kAXRoleAttribute as CFString,&role)
+    _ = AXUIElementCopyAttributeValue(field,kAXSubroleAttribute as CFString,&subrole)
+    guard (role as? String).map({["AXTextField","AXTextArea"].contains($0)})==true,
+          (subrole as? String) != "AXSecureTextField" else{throw Fault("Выдели текст именно в редактируемом поле, не в переписке или защищённом поле.")}
     var settable:DarwinBoolean=false
     guard AXUIElementIsAttributeSettable(field,kAXSelectedTextAttribute as CFString,&settable) == .success,settable.boolValue else{throw Fault("Это приложение не позволяет безопасно редактировать выделение через macOS.")}
     var selected:CFTypeRef?
@@ -225,6 +232,11 @@ struct SelectionEdit {
     return result == .success ? "Замена запрошена. Проверь текст в программе; файл не сохранял." : "Программа не приняла замену. Текст не изменён мной."
 }
 func replacementIntent(_ body:String,_ raw:String)->Action?{
+    if body.contains("выдел") || body.contains("этот текст") || body.contains("сообщение") {
+        if ["неформальн","разговорн","дружеск"].contains(where:body.contains){return .rewriteSelection("неформальный")}
+        if ["делов","формальн","официальн"].contains(where:body.contains){return .rewriteSelection("деловой")}
+        if ["граммат","опечатк","ошибк","исправь","поправь","улучши","отредактируй"].contains(where:body.contains){return .polishSelection}
+    }
     if ["исправь выделенный текст","поправь выделенный текст","улучши выделенный текст","отредактируй выделенный текст"].contains(body){return .polishSelection}
     let starts=["замени выделенный текст на ","замени выделенное слово на ","замени выделение на ","перепиши выделенный текст на "]
     guard starts.contains(where:body.hasPrefix) else{return nil}

@@ -17,43 +17,28 @@ func reminderDraft(_ raw:String,now:Date=Date(),calendar:Calendar = .current)->R
     func clean(_ s:String)->String{String(s.trimmingCharacters(in:.whitespacesAndNewlines).prefix(400))}
     if let g=groups(#"(?:напомни|напоминай)\s+(?:мне\s+)?через\s+([0-9]+|одну|один|две|два|три|четыре|пять|десять|пятнадцать|тридцать)\s+(секунд[уы]?|минут[уы]?|час[аов]*)[\s,:]+(.+)"#){
         let n=Int(g[0]) ?? ["одну":1,"один":1,"две":2,"два":2,"три":3,"четыре":4,"пять":5,"десять":10,"пятнадцать":15,"тридцать":30][g[0].lowercased()] ?? 0
-        let unit=g[1].lowercased()
-        let factor=unit.hasPrefix("сек") ? 1 : unit.hasPrefix("мин") ? 60 : 3600
-        let title=clean(g[2])
-        guard n>0,n<=604800/factor,!title.isEmpty else{return nil}
-        return .init(title:title,when:.after(n*factor))
+        let unit=g[1].lowercased(),mult=unit.hasPrefix("секунд") ? 1:unit.hasPrefix("минут") ? 60:3600
+        guard (1...604800).contains(n),n<=604800/mult,!clean(g[2]).isEmpty else{return nil}
+        return ReminderDraft(title:clean(g[2]),when:.after(n*mult))
     }
-    // Parse calendar time from the original text to preserve punctuation and message case.
-    let words=raw.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-    let low=words.map { $0.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:",.!?")) }
-    if let index=low.firstIndex(where:{ ["каждый","ежедневно","завтра","сегодня"].contains($0) }){
-        let daily=low[index]=="каждый" || low[index]=="ежедневно"
-        var cursor=index+1
-        if low[index]=="каждый" {
-            guard cursor<low.count,low[cursor]=="день" else{return nil}
-            cursor+=1
-        }
-        guard cursor+2<words.count,low[cursor]=="в" else{return nil}
-        cursor+=1
-        let clock=words[cursor].trimmingCharacters(in:CharacterSet(charactersIn:",;!?"))
-        let pieces=clock.split(whereSeparator:{ $0==":" || $0=="." })
-        guard pieces.count==2,let h=Int(pieces[0]),let m=Int(pieces[1]),
-              (0...23).contains(h),(0...59).contains(m) else{return nil}
-        let title=clean(words.dropFirst(cursor+1).joined(separator:" "))
-        guard !title.isEmpty else{return nil}
-        if daily{return .init(title:title,when:.daily(h,m))}
-        let day=low[index]=="завтра" ? calendar.date(byAdding:.day,value:1,to:now) : now
-        guard let day=day,let due=calendar.date(bySettingHour:h,minute:m,second:0,of:day),due>now else{return nil}
-        return .init(title:title,when:.at(due))
+    if let g=groups(#"(?:напомни|напоминай)\s+(?:мне\s+)?(каждый день|ежедневно|сегодня|завтра|послезавтра)\s+в\s+([0-9]{1,2})(?:(?::|\.)([0-9]{2}))?[\s,:]+(.+)"#){
+        guard let h=Int(g[1]),(0...23).contains(h),let min=g[2].isEmpty ? 0:Int(g[2]),(0...59).contains(min),!clean(g[3]).isEmpty else{return nil}
+        let day=g[0].lowercased()
+        if day=="каждый день" || day=="ежедневно"{return ReminderDraft(title:clean(g[3]),when:.daily(h,min))}
+        let offset=day=="сегодня" ? 0:day=="завтра" ? 1:2
+        guard let date=calendar.date(byAdding:.day,value:offset,to:calendar.startOfDay(for:now)),let time=calendar.date(bySettingHour:h,minute:min,second:0,of:date),time>now else{return nil}
+        return ReminderDraft(title:clean(g[3]),when:.at(time))
     }
     return nil
 }
-func productivityIntent(_ n:String,_ raw:String)->Action?{
-    if ["давай отдохнем","отдохнем","режим отдыха","включи режим отдыха","расслабимся"].contains(n){return .relaxMode}
-    if ["давай поработаем","давай по работаем","поработаем","по работаем","режим работы","включи режим работы"].contains(n){return .workMode}
-    if ["помолчи","тихий режим","усни","режим сна","режим тишины"].contains(n){return .quietMode}
-    if ["диагностика","почему мак тормозит","что тормозит мак","проверь систему"].contains(n){return .diagnose}
-    if ["покажи заметки","мои заметки","список заметок"].contains(n){return .listNotes}
+func productivityIntent(_ normalizedBody:String,_ raw:String)->Action?{
+    let n=normalizedBody
+    if n.hasPrefix("не ") || explicitInformationQuestion(n){return nil}
+    if ["отдохнем","давай отдохнем","давай отдыхать","отдых","режим отдыха","включи режим отдыха","расслабимся","отдохнуть"].contains(n){return .relaxMode}
+    if ["поработаем","по работаем","пора работать","начинаем работать","начнем работать","начнем работу","режим работы","рабочий режим","включи рабочий режим","давай поработаем"].contains(n){return .workMode}
+    if ["помолчи","тихий режим","усни","режим сна","переходи в сон","перейди в режим сна","режим тишины","отдохни"].contains(n){return .quietMode}
+    if ["диагностика мака","диагностика mac","проверь мак","проверь нагрузку","проверь мой мак","как себя чувствует мак","почему мак тормозит","почему тормозит мак","сколько оперативной памяти свободно","проверь состояние системы","нагрузка системы"].contains(n){return .diagnose}
+    if ["покажи заметки","мои заметки","прочитай заметки","покажи мои заметки"].contains(n){return .listNotes}
     if ["покажи напоминания","мои напоминания","какие напоминания","список напоминаний"].contains(n){return .listReminders}
     if n.hasPrefix("напомни ") || n.hasPrefix("напоминай "){
         if let draft=reminderDraft(raw){return .reminder(draft)}
@@ -93,6 +78,9 @@ func productivityIntent(_ n:String,_ raw:String)->Action?{
         let result=await openAppleMusicSearch("relaxing music")
         return result+" Выбери свой плейлист в меню «Режимы» для следующего раза."
     }
+    return await playUserPlaylist(name)
+}
+@MainActor func playUserPlaylist(_ name:String) async ->String {
     // Only the owner's explicitly configured existing local library playlist.
     // No downloading, selecting tracks from outside the library, or changing subscription.
     let script="""
@@ -108,7 +96,7 @@ func productivityIntent(_ n:String,_ raw:String)->Action?{
     """
     let result=await Task.detached{readTool("/usr/bin/osascript",["-e",script,name])}.value
     if result=="OK"{return "Режим отдыха. Включил выбранный плейлист."}
-    if result=="MISSING"{return "Не нашёл ровно один плейлист с таким названием. Проверь его в медиатеке."}
+    if result=="MISSING"{return await openAppleMusicSearch(name)+" В медиатеке не найден точный плейлист с таким названием."}
     return "Не удалось запустить твой плейлист. Проверь разрешение управления Music и название."
 }
 @MainActor func activateWork()->String {
@@ -251,9 +239,7 @@ func testProductivity(){
     precondition(parse("Джарвис почему мак тормозит",voice:true) == .diagnose)
     precondition(parse("Джарвис запиши заметку: Привет, мир!",voice:true) == .note("Привет, мир!"))
     precondition(parse("Джарвис напомни через 5 минут позвонить маме",voice:true) == .reminder(ReminderDraft(title:"позвонить маме",when:.after(300))))
-    let dailyTest = "Джарвис напоминай каждый день в 09:30 зарядка"
-    let dailyParsed = parse(dailyTest,voice:true)
-    precondition(dailyParsed == .reminder(ReminderDraft(title:"зарядка",when:.daily(9,30))),"daily route: "+String(describing:dailyParsed)+" draft: "+String(describing:reminderDraft(dailyTest)))
+    precondition(parse("Джарвис напоминай каждый день в 09:30 зарядка",voice:true) == .reminder(ReminderDraft(title:"зарядка",when:.daily(9,30))))
     precondition(reminderDraft("напомни через 0 минут тест")==nil)
     precondition(reminderDraft("напоминай каждый день в 29:99 тест")==nil)
     precondition(reminderTrigger(.daily(9,30)).repeats)
