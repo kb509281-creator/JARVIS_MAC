@@ -1,0 +1,221 @@
+{
+  "model": "qwen2.5:3b",
+  "hardware": "M1 Pro 16 GB",
+  "ollama": "0.40.11",
+  "method": "isolated localhost; synthetic snippets only; no actions executed; no speech; cold load varies",
+  "baseline": {
+    "prompt_chars": 4472,
+    "count": 5,
+    "correct_kind": 3,
+    "wall_seconds": [
+      5.388,
+      0.441,
+      0.349,
+      0.438,
+      0.357
+    ]
+  },
+  "compact": {
+    "prompt_chars": 2126,
+    "correct_kind": 12,
+    "count": 15,
+    "rows": [
+      {
+        "phrase": "Шо ты, братан, как жизнь?",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "На связи. Как у тебя дела?",
+          "command": ""
+        },
+        "wall_seconds": 2.689,
+        "load_ms": 790.5,
+        "prompt_ms": 1514.8,
+        "eval_ms": 370.9
+      },
+      {
+        "phrase": "Как закрыть браузер?",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "В активном браузере нажми Command Q.",
+          "command": ""
+        },
+        "wall_seconds": 0.526,
+        "load_ms": 1.4,
+        "prompt_ms": 69.5,
+        "eval_ms": 450.4
+      },
+      {
+        "phrase": "Мне бы открыть тележку",
+        "expected": "action",
+        "actual": {
+          "kind": "action",
+          "answer": "",
+          "command": "открой Telegram"
+        },
+        "wall_seconds": 0.337,
+        "load_ms": 0.8,
+        "prompt_ms": 57.7,
+        "eval_ms": 273.5
+      },
+      {
+        "phrase": "Я передумал, не закрывай Safari",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "Хорошо, не закрываю.",
+          "command": ""
+        },
+        "wall_seconds": 0.469,
+        "load_ms": 0.8,
+        "prompt_ms": 57.8,
+        "eval_ms": 405.6
+      },
+      {
+        "phrase": "Сколько осталось энергии у моего мака?",
+        "expected": "action",
+        "actual": {
+          "kind": "action",
+          "answer": "",
+          "command": "заряд"
+        },
+        "wall_seconds": 0.342,
+        "load_ms": 0.8,
+        "prompt_ms": 84.1,
+        "eval_ms": 252.8
+      },
+      {
+        "phrase": "Скажи, как мне запустить калькулятор",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "Чтобы запустить калькулятор, вы можете нажать на значок калькулятора на Dock или в разделе Программы в системных настройках.",
+          "command": ""
+        },
+        "wall_seconds": 1.123,
+        "load_ms": 0.7,
+        "prompt_ms": 90,
+        "eval_ms": 1027.9
+      },
+      {
+        "phrase": "Можешь открыть мне дискордик?",
+        "expected": "action",
+        "actual": {
+          "kind": "action",
+          "answer": "",
+          "command": "открой Discord"
+        },
+        "wall_seconds": 0.369,
+        "load_ms": 0.7,
+        "prompt_ms": 88.7,
+        "eval_ms": 275.5
+      },
+      {
+        "phrase": "Не включай музыку, я занят",
+        "expected": "reply",
+        "actual": {
+          "kind": "action",
+          "answer": "",
+          "command": "громче"
+        },
+        "wall_seconds": 0.317,
+        "load_ms": 1.1,
+        "prompt_ms": 57.7,
+        "eval_ms": 253.9
+      },
+      {
+        "phrase": "Нужно бы чутка потише",
+        "expected": "action",
+        "actual": {
+          "kind": "action",
+          "answer": "",
+          "command": "тише"
+        },
+        "wall_seconds": 0.297,
+        "load_ms": 0.7,
+        "prompt_ms": 57.4,
+        "eval_ms": 234.4
+      },
+      {
+        "phrase": "Сколько будет два плюс два?",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "2 + 2 будет 4.",
+          "command": ""
+        },
+        "wall_seconds": 0.414,
+        "load_ms": 1.4,
+        "prompt_ms": 59.6,
+        "eval_ms": 348.6
+      },
+      {
+        "phrase": "Проверь, правильно ли я здесь делаю",
+        "expected": "action",
+        "actual": {
+          "kind": "reply",
+          "answer": "Конечно, я могу помочь с проверкой. Чем могу быть полезен?",
+          "command": ""
+        },
+        "wall_seconds": 0.693,
+        "load_ms": 0.8,
+        "prompt_ms": 57.9,
+        "eval_ms": 629.5
+      },
+      {
+        "phrase": "Если скажу «закрой вкладку YouTube», что случится?",
+        "expected": "reply",
+        "actual": {
+          "kind": "action",
+          "answer": "",
+          "command": "закрой вкладку YouTube"
+        },
+        "wall_seconds": 0.44,
+        "load_ms": 0.8,
+        "prompt_ms": 85.1,
+        "eval_ms": 348.6
+      },
+      {
+        "phrase": "Дай мне совет, как лучше учиться",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "Лучше всего учиться систематически и с постоянным повторением материала. Также полезно использовать различные источники информации и практиковать свои навыки.",
+          "command": ""
+        },
+        "wall_seconds": 0.967,
+        "load_ms": 0.8,
+        "prompt_ms": 56.6,
+        "eval_ms": 904.6
+      },
+      {
+        "phrase": "Напиши в Telegram сообщение, но я ещё не сказал кому",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "Не могу отправить сообщение, у меня нет информации кому отправить это сообщение.",
+          "command": ""
+        },
+        "wall_seconds": 0.655,
+        "load_ms": 0.8,
+        "prompt_ms": 84.9,
+        "eval_ms": 564.9
+      },
+      {
+        "phrase": "Как дела, маленький?",
+        "expected": "reply",
+        "actual": {
+          "kind": "reply",
+          "answer": "Хорошо, как у тебя?",
+          "command": ""
+        },
+        "wall_seconds": 0.482,
+        "load_ms": 0.7,
+        "prompt_ms": 68.4,
+        "eval_ms": 408.6
+      }
+    ]
+  },
+  "notes": "First 5 shared with baseline; other 10 independent of baseline but not independent of prompt author; examples have overlap. Two false proposed actions on negatives/conditional; no actions executed. Production guard required."
+}
