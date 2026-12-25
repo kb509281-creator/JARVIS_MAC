@@ -38,6 +38,10 @@ func applicationCommand(_ phrase:String,closing:Bool)->Action? {
  ] : ["открой","открыть","запусти","запустить","включи","включить","open","launch"]
  guard let verb=verbs.first(where:{phrase==$0 || phrase.hasPrefix($0+" ")}) else{return nil}
  var target=String(phrase.dropFirst(verb.count)).trimmingCharacters(in:.whitespaces)
+ // Natural Russian voice filler before the app name.
+ let filler=["мне ","пожалуйста ","мне пожалуйста ","пожалуйста мне "]
+ while let word=filler.first(where:{target.hasPrefix($0)}){target=String(target.dropFirst(word.count))}
+ if target.hasSuffix(" пожалуйста"){target=String(target.dropLast(" пожалуйста".count))}
  // These phrases are already handled by the system-command parser.
  if closing && ["звук","микрофон"].contains(target){return nil}
  if target.isEmpty{return .clarify(closing ? "Какую программу закрыть?" : "Какую программу открыть?")}

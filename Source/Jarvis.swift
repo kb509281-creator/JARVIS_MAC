@@ -11,7 +11,9 @@ var links:[String:String] {
 func latency(_ a:Action)->UInt64 {
  switch a{
  case .close,.clarify:return 1450000000 // Wait for the full spoken target, not a partial “закрой программу”.
- case .open,.mute,.step,.clock,.date,.battery,.stop:return 340000000
+ case .mute,.step,.clock,.date,.battery,.stop:return 340000000
+ case .open,.openSource:return 950000000
+ case .teach,.unrecognized:return 1550000000
  case .volume:return 510000000
  case .message,.film:return 1550000000
  case .search,.question,.weather,.market:return 1100000000
@@ -22,9 +24,9 @@ func latency(_ a:Action)->UInt64 {
 let apps = ["спотифай":"com.spotify.client","споти фай":"com.spotify.client","spotify":"com.spotify.client","хром":"com.google.Chrome","гугл хром":"com.google.Chrome","телега":"ru.keepcoder.Telegram","слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
 let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
 enum Action:Equatable {
- case close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+ case teach(String,String), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
 }
-func parse(_ input:String, voice:Bool)->Action {
+func commandBody(_ input:String, voice:Bool)->String? {
  let words=normalized(input).split(separator:" ").map(String.init)
  let wake=["джарвис","джарвес","джервис","jarvis","джарвисc","джарвисс","джар вис"]
  let greetings=["эй","привет","слушай","так","алло","ну"]
@@ -33,18 +35,24 @@ func parse(_ input:String, voice:Bool)->Action {
  else if words.count>=2,greetings.contains(words[0]),wake.contains(words[1]) {start=2}
  else if words.count>=2,words[0]=="джар",words[1]=="вис" {start=2}
  else if words.count>=3,greetings.contains(words[0]),words[1]=="джар",words[2]=="вис" {start=3}
- if voice && start==0{return .ignore}
+ if voice && start==0{return nil}
  var s=words.dropFirst(start).joined(separator:" ")
  // Remove polite wrappers only at the command boundary, never from its payload.
  let polite=["пожалуйста ","можешь пожалуйста ","можешь ","мог бы ","будь добр ","давай ","ну давай ","а можешь ","а теперь "]
  while let p=polite.first(where:{s.hasPrefix($0)}){s=String(s.dropFirst(p.count))}
  if s.hasSuffix(" пожалуйста"){s=String(s.dropLast(" пожалуйста".count))}
+ return s
+}
+func parse(_ input:String, voice:Bool)->Action {
+ guard var s=commandBody(input,voice:voice) else{return .ignore}
  // A question about commands is not permission to execute one.
  for p in ["вопрос ","скажи мне ","скажи ","подскажи "] where s.hasPrefix(p){
  s=String(s.dropFirst(p.count))
  if applicationCommand(s,closing:true) != nil || applicationCommand(s,closing:false) != nil{return .question(s)}
  break
  }
+ if let action=teachingAction(s){return action}
+ if sourceRequest(s){return .openSource}
  if let result=extra(s,input){return result}
  if s=="отмени таймер" || s=="сбрось таймер"{return .cancelTimer}
  for prefix in ["поставь таймер на ","таймер на ","таймер "] where s.hasPrefix(prefix) {
@@ -75,6 +83,7 @@ func parse(_ input:String, voice:Bool)->Action {
  }
  if let a=applicationCommand(s,closing:false){return a}
  for p in ["найди в интернете ","найди ","загугли "] where s.hasPrefix(p){return .search(String(s.dropFirst(p.count)))}
+ if ["покажи ","перейди ","сверни ","разверни ","сделай "].contains(where:s.hasPrefix){return .unrecognized(s)}
  return .question(s)
 }
 func testParser(){
@@ -98,7 +107,9 @@ func testParser(){
  ("Джарвис, вопрос: закрыть Safari?",.question("закрыть safari")),
  ("Джарвис закрой программы",.clarify("Назови одну программу, которую нужно закрыть.")),
  ("Мой Джарвис закрой Safari",.ignore),
- ("Джарвис, открой программу",.clarify("Какую программу открыть?"))
+ ("Джарвис, открой программу",.clarify("Какую программу открыть?")),
+ ("Джарвис открой мне пожалуйста Telegram",.open("telegram")),
+ ("Джарвис открой мне пожалуйста исходники твоей программы",.openSource)
  ]
  for (s,a) in tests+appTests {precondition(parse(s,voice:true)==a,s)}
  precondition(parse("закрой Telegram",voice:false) == .close("telegram"))
@@ -157,8 +168,19 @@ func readTool(_ path:String,_ args:[String])->String {
  private var failures=0
  private var followUntil=Date.distantPast
  private var dialogueUntil=Date.distantPast
+ @Published private(set) var learning = LearningStore(UserDefaults.standard.dictionary(forKey:"learnedCommands.v1") as? [String:String] ?? [:])
+ private var pendingLearning: String?
+ private var learningUntil = Date.distantPast
+ func forgetLearned(_ phrase:String){learning.forget(phrase);saveLearned();reply="Команда забыта."}
+ private func saveLearned(){UserDefaults.standard.set(learning.mappings,forKey:"learnedCommands.v1")}
+ private func resolve(_ text:String, voice:Bool)->Action {
+  if let phrase=commandBody(text,voice:voice),let learned=learning.action(phrase){return learned}
+  return parse(text,voice:voice)
+ }
  private func spoken(_ phrase:String)->Action{
- let a=parse(phrase,voice:true)
+ let a=resolve(phrase,voice:true)
+ if a == .ignore && pendingLearning != nil && learningUntil>Date(),
+    let body=commandBody(phrase,voice:false),case .teach(let p,let i)?=teachingAction(body),p.isEmpty,!i.isEmpty {return .teach(p,i)}
  if a == .ignore && conversationMode && dialogueUntil>Date() && !phrase.isEmpty {
  let follow=parse(phrase,voice:false)
  switch follow {case .question,.stop:return follow;default:return .ignore}
@@ -192,7 +214,7 @@ func readTool(_ path:String,_ args:[String])->String {
  req?.endAudio();task?.cancel();task=nil;req=nil
  }
  func stop(){
- listening=false;followUntil = .distantPast;dialogueUntil = .distantPast;clear();active+=1;busy=false;status="Микрофон выключен"
+ listening=false;pendingLearning=nil;learningUntil = .distantPast;followUntil = .distantPast;dialogueUntil = .distantPast;clear();active+=1;busy=false;status="Микрофон выключен"
  speaker?.stop();speaker=nil
  }
  func listen(){
@@ -238,13 +260,17 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  func run(_ s:String,voice:Bool=false){
  guard !busy else{return}
- let a=voice ? spoken(s):parse(s,voice:false)
+ let a=voice ? spoken(s):resolve(s,voice:false)
  if a == .ignore{return}
  followUntil = .distantPast;dialogueUntil = .distantPast;clear();heard=s;busy=true;status="Выполняю";active+=1
  let id=active
  Task{
- let response=await perform(a)
+ var response=await perform(a)
  guard id==active else{return}
+ if response=="Не нашёл приложение или папку.",case .open = a,let phrase=commandBody(s,voice:false),mayLearn(phrase){
+  pendingLearning=phrase;learningUntil=Date().addingTimeInterval(60)
+  response="Не понял, что открыть. Скажи: «Это новая команда, тебе нужно…» и объясни действие."
+ }
  reply=response
  let skip=fast && (response=="Открываю." || response=="Готово." || response=="Открываю результаты поиска.")
  if sound && Components.shared.voice && !skip && !response.isEmpty {
@@ -259,6 +285,9 @@ func readTool(_ path:String,_ args:[String])->String {
  }catch{if id==active{reply += "\nПроверь голос в разделе «Компоненты»."}}
  }
  guard id==active else{return}
+ if pendingLearning != nil && learningUntil>Date(){
+ switch a {case .teach,.unrecognized,.open:learningUntil=Date().addingTimeInterval(60);default:break}
+ }
  if voice && a == .hello{followUntil=Date().addingTimeInterval(8)}
  if voice && conversationMode && Components.shared.ai {
  if case .question = a {dialogueUntil=Date().addingTimeInterval(20)}
@@ -268,6 +297,22 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  func perform(_ a:Action) async ->String {
  switch a{
+ case .openSource:
+  guard let folder=Bundle.main.resourceURL?.appendingPathComponent("ProjectSource"),FileManager.default.fileExists(atPath:folder.path),NSWorkspace.shared.open(folder) else{return "В этой сборке исходники не вложены. Открой папку проекта вручную."}
+  return "Открываю исходники Jarvis."
+ case .unrecognized(let phrase):
+  if mayLearn(phrase){pendingLearning=phrase;learningUntil=Date().addingTimeInterval(60);return "Не знаю эту команду. Скажи: «Это новая команда, тебе нужно…» и объясни действие."}
+  return "Уточни команду."
+ case .teach(let phrase,let instruction):
+  let p=phrase.isEmpty && learningUntil>Date() ? pendingLearning : phrase
+  guard let p=p,!p.isEmpty else{return "Сначала назови новую команду или скажи «Запомни команду ... означает ...»."}
+  if instruction.isEmpty{
+   guard mayLearn(p) else{return "Нельзя менять встроенную команду."}
+   pendingLearning=p;learningUntil=Date().addingTimeInterval(60);return "Что должна делать команда «"+p+"»?"
+  }
+  guard learning.teach(p,instruction) else{return "Не могу запомнить это действие. Можно обучить открытию исходников, известных программ, закрытию одной программы, времени, батарее, таймеру или громкости. Нельзя менять встроенные команды или запускать код."}
+  saveLearned();pendingLearning=nil;learningUntil = .distantPast
+  return "Запомнил: «"+p+"» означает «"+normalized(instruction)+"». Скажи команду с обращением «Джарвис»."
  case .cancelTimer:countdown?.cancel();timerEnd=nil;return "Таймер отменён."
  case .timer(let seconds):
  countdown?.cancel();timerEnd=Date().addingTimeInterval(Double(seconds))
@@ -358,6 +403,13 @@ struct Console:View{
  Button("Убрать «"+key+"»"){links.removeValue(forKey:key);pilot.reply="Команда убрана."}
  }
  }.fixedSize()
+ Menu("Обучение"){
+ Text("Команд: "+String(pilot.learning.mappings.count))
+ Button("Как обучить"){pilot.reply="Скажи: «Джарвис, запомни команду мой браузер означает открой Safari»."}
+ ForEach(pilot.learning.mappings.keys.sorted(),id: \.self){key in
+ Button("Забыть «"+key+"»"){pilot.forgetLearned(key)}
+ }
+ }.fixedSize()
  Button("Команды"){pilot.guide.toggle()}.popover(isPresented:$pilot.guide){Text(help).padding(24).frame(width:410)}
  Toggle("Голос",isOn:$pilot.sound).toggleStyle(.switch).controlSize(.small)}
  HStack{
@@ -394,6 +446,8 @@ struct Console:View{
  }
  func send(){if !pilot.input.isEmpty && !pilot.busy{pilot.run(pilot.input);pilot.input=""}}
  var help:String{"""
+ Обучение: «Джарвис, запомни команду мой браузер означает открой Safari». Неизвестную команду можно объяснить: «Это новая команда, тебе нужно открыть свои исходники». Команды хранятся локально.
+
  Скажи «Джарвис» и команду одной фразой или после приветствия дай команду в течение 8 секунд. Для закрытия программы повторяй «Джарвис». В режиме диалога после ответа ИИ можно продолжить разговор в течение 20 секунд без повторного обращения; системные действия требуют слова «Джарвис».
  
  Открой Сафари, Телеграм, Дискорд, Стим, Роблокс, Заметки, настройки, почту, календарь, калькулятор, код, загрузки, документы или Ютуб.
@@ -446,7 +500,7 @@ struct Tray:View {
  @StateObject private var pilot=Pilot()
  @StateObject private var updates=Updates()
  init(){
- if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();exit(0)}
+ if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();testLearning();exit(0)}
  if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--make-icon" {
   do { try makeJarvisIconSet(URL(fileURLWithPath:CommandLine.arguments[2]));exit(0) }
   catch { fputs("Icon generation failed\n",stderr);exit(1) }

@@ -44,7 +44,7 @@ enum ReleasePolicy {
     static let maxSignature = 128
     static let required: Set<String> = ["Info.plist", "Install.command", "Jarvis.swift",
                                         "Components.swift", "Extras.swift", "Updates.swift",
-                                        "ReleasePolicy.swift", "GitHubUpdater.swift", "Icon.swift"]
+                                        "ReleasePolicy.swift", "GitHubUpdater.swift", "Icon.swift", "Learning.swift"]
     static func allowed(_ name: String) -> Bool {
         // Only direct, non-hidden Swift filenames in Source and two exact root files.
         // The signed manifest names the exact set for each release.

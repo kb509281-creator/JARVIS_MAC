@@ -13,7 +13,7 @@ import tempfile
 
 NAMES = ("Jarvis-Update.jarvisupdate", "Jarvis-Update.manifest.json", "Jarvis-Update.manifest.sig")
 REQUIRED = {"Info.plist", "Install.command", "Jarvis.swift", "Components.swift", "Extras.swift",
-            "Updates.swift", "ReleasePolicy.swift", "GitHubUpdater.swift", "Icon.swift"}
+            "Updates.swift", "ReleasePolicy.swift", "GitHubUpdater.swift", "Icon.swift", "Learning.swift"}
 
 
 def encoded_json(obj):
