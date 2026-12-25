@@ -51,6 +51,17 @@ enum ReleasePolicy {
         name == "Info.plist" || name == "Install.command" ||
         name.range(of: #"\A[A-Za-z][A-Za-z0-9_]{0,40}\.swift\z"#, options: .regularExpression) != nil
     }
+    static func tagVersion(_ tag: String) throws -> (ReleaseVersion, Int?) {
+        guard tag.hasPrefix("v") else { throw ReleaseError.invalid("Некорректный тег релиза.") }
+        let parts = String(tag.dropFirst()).components(separatedBy: "-b")
+        guard parts.count <= 2 else { throw ReleaseError.invalid("Некорректный тег релиза.") }
+        let version = try ReleaseVersion(parts[0])
+        if parts.count == 1 { return (version,nil) }
+        guard let build = Int(parts[1]), build > 0, String(build) == parts[1] else {
+            throw ReleaseError.invalid("Некорректный номер сборки.")
+        }
+        return (version,build)
+    }
     static func pinnedKey(_ string: String?) throws -> Data {
         guard let string, let key = Data(base64Encoded: string), key.count == 32 else {
             throw ReleaseError.invalid("Обновления отключены: в приложении нет доверенного ключа релизов.")
@@ -71,10 +82,10 @@ enum ReleasePolicy {
               Set(m.files).count == m.files.count, required.isSubset(of: Set(m.files)),
               m.files.allSatisfy(allowed), m.sha256.utf8.count == 64,
               m.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
-              tag == nil || tag == "v" + m.version else {
+              tag == nil || tag == "v" + m.version || tag == "v" + m.version + "-b" + String(m.build) else {
             throw ReleaseError.invalid("Некорректный манифест релиза.")
         }
-        guard version > current, m.build > currentBuild else {
+        guard version >= current, m.build > currentBuild else {
             throw ReleaseError.invalid("Релиз не новее установленной версии.")
         }
         return m
@@ -124,6 +135,11 @@ func testReleasePolicy() {
         let verified = try ReleasePolicy.verifyManifest(manifestRaw, signature: signature, key: key,
             tag: "v1.3", currentVersion: "1.2", currentBuild: 3)
         _ = try ReleasePolicy.verifyPackage(raw, manifest: verified, key: key)
+        _ = try ReleasePolicy.verifyManifest(manifestRaw, signature: signature, key: key,
+            tag: "v1.3-b4", currentVersion: "1.3", currentBuild: 3)
+        let sameTag = try ReleasePolicy.tagVersion("v1.4-b6")
+        precondition(sameTag.0 == (try! ReleaseVersion("1.4")) && sameTag.1 == 6)
+        print("PASS same-version build update")
         func rejected(_ label: String, _ block: () throws -> Void) {
             do { try block(); fatalError("Updater accepted invalid " + label) }
             catch { print("PASS updater rejected " + label) }

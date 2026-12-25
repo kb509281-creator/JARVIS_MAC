@@ -7,8 +7,13 @@ if ! /usr/bin/xcrun --find swiftc >/dev/null 2>&1; then
  exit 1
 fi
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
-dest="$HOME/Applications/Jarvis $version.app"
-if [[ -e "$dest" ]]; then echo "Уже существует $dest. Перенеси его в другую папку для повторной сборки."; exit 1; fi
+dest="$HOME/Applications/Jarvis.app"
+backup=""
+if [[ -e "$dest" ]]; then
+ [[ ! -L "$dest" && -d "$dest" ]] || { echo "Неожиданный файл назначения."; exit 1; }
+ identifier=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist") || exit 1
+ [[ "$identifier" == "local.silverford.jarvis" ]] || { echo "Назначение занято другой программой."; exit 1; }
+fi
 mkdir -p "$HOME/Applications"
 work=$(mktemp -d "$HOME/Applications/.Jarvis.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -27,5 +32,21 @@ cp Source/*.swift "$app/Contents/Resources/ProjectSource/Source/"
 /usr/bin/codesign --force --sign - "$app"
 /usr/bin/codesign --verify --strict "$app"
 "$app/Contents/MacOS/Jarvis" --test
-mv "$app" "$dest"
-/usr/bin/open -n "$dest"
+if [[ -e "$dest" ]]; then
+ backupRoot="$HOME/Library/Application Support/JarvisBackups"
+ mkdir -p "$backupRoot"
+ [[ ! -L "$backupRoot" ]] || exit 1
+ backup=$(mktemp -d "$backupRoot/previous.XXXXXXXX")
+ mv "$dest" "$backup/Jarvis.app"
+fi
+if ! mv "$app" "$dest"; then
+ if [[ -n "$backup" && ! -e "$dest" ]]; then mv "$backup/Jarvis.app" "$dest"; fi
+ exit 1
+fi
+if ! /usr/bin/open -n "$dest"; then
+ if [[ -n "$backup" ]]; then
+  mv "$dest" "$backup/failed-Jarvis.app"
+  mv "$backup/Jarvis.app" "$dest"
+ fi
+ exit 1
+fi

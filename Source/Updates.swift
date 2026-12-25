@@ -98,8 +98,9 @@ struct UpdateOffer {
                     return
                 }
                 // Validate the release tag before comparing. Older/current tags are not offers.
-                guard r.tag_name.hasPrefix("v") else { throw ReleaseError.invalid("Некорректный тег релиза.") }
-                if try ReleaseVersion(String(r.tag_name.dropFirst())) <= ReleaseVersion(currentVersion) {
+                let (offeredVersion, offeredBuild) = try ReleasePolicy.tagVersion(r.tag_name)
+                let installedVersion = try ReleaseVersion(currentVersion)
+                if offeredVersion < installedVersion || (offeredVersion == installedVersion && (offeredBuild ?? currentBuild) <= currentBuild) {
                     if generation == checkID { pending = nil; status = "Установлена актуальная версия" }
                 } else {
                     let ma = try r.asset(ReleasePolicy.manifestName, cap: ReleasePolicy.maxManifest)
@@ -115,7 +116,7 @@ struct UpdateOffer {
                     }
                     guard generation == checkID else { return }
                     pending = UpdateOffer(manifest: checked, asset: pa)
-                    status = "Доступна версия " + checked.version
+                    status = "Доступна сборка " + String(checked.build)
                 }
             } catch {
                 guard generation == checkID else { return }
@@ -131,8 +132,8 @@ struct UpdateOffer {
               current.manifest.sha256 == offer.manifest.sha256, let token = UpdateCredential.read() else { return }
         let a = NSAlert()
         NSApp.activate(ignoringOtherApps: true)
-        a.messageText = "Установить Jarvis " + offer.version + "?"
-        a.informativeText = "Скачивается подписанный пакет из приватного репозитория. Предыдущая версия останется, настройки сохранятся. Для сборки нужны инструменты Apple."
+        a.messageText = "Обновить Jarvis до сборки " + String(offer.build) + "?"
+        a.informativeText = "Скачивается подписанный пакет из приватного репозитория. Программа обновится на месте, резервная копия и настройки сохранятся. Для сборки нужны инструменты Apple."
         a.addButton(withTitle: "Установить")
         a.addButton(withTitle: "Отмена")
         guard a.runModal() == .alertFirstButtonReturn else { return }
@@ -146,7 +147,7 @@ struct UpdateOffer {
                 let raw = try await GitHubUpdater(token: token).download(offer.asset, cap: ReleasePolicy.maxPackage)
                 let patch = try ReleasePolicy.verifyPackage(raw, manifest: offer.manifest, key: trustedKey)
                 guard generation == installID else { return }
-                guard try ReleaseVersion(patch.version) > ReleaseVersion(currentVersion), patch.build > currentBuild else {
+                guard try ReleaseVersion(patch.version) >= ReleaseVersion(currentVersion), patch.build > currentBuild else {
                     throw ReleaseError.invalid("Эта версия уже установлена.")
                 }
                 // Private, unpredictable staging directory; never extract arbitrary archive paths or follow symlinks.

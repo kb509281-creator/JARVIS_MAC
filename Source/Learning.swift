@@ -102,7 +102,44 @@ func testLearning() {
     store.forget("покажи чертежи"); precondition(store.action("покажи чертежи") == nil)
     precondition(teachingAction("запомни команду рабочий браузер означает открой safari") == .teach("рабочий браузер", "открой safari"))
     precondition(teachingAction("это новая команда тебе нужно открыть свои файлы где находится все про тебя") == .teach("", "открыть свои файлы где находится все про тебя"))
-    precondition(sourceRequest("открой мне пожалуйста исходники твоей программы"))
-    precondition(sourceRequest("открыть свои файлы где находится все про тебя"))
-    print("PASS learned command validation, persistence round-trip, reserved phrases and source intent")
+    precondition(sourceRequest("открой мне пожалуйста ис…3137 tokens truncated…т только текстом.",c.voice)
+ row(false,"Локальный ИИ  •  по желанию","Qwen 2.5 3B + движок Ollama  •  около 2,1 ГБ.\nДля свободных вопросов. Оставь 4 ГБ свободного места.",c.ai)
+ if c.voice{Button("Послушать Дмитрия"){c.preview()}.disabled(c.working)}
+ if c.working{HStack{ProgressView().controlSize(.small);Button("Отменить"){c.cancel()}}}
+ Text(c.message).foregroundStyle(.cyan).lineLimit(5).fixedSize(horizontal:false,vertical:true)
+ Text("Загрузка с GitHub и из реестра Ollama. Модули хранятся в папке JarvisLocal и запускаются на этом Mac. Системные разрешения на микрофон и распознавание запрашиваются отдельно.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+ }.padding(24).frame(width:520).preferredColorScheme(.dark)
+ }
+ func row(_ speech:Bool,_ title:String,_ detail:String,_ ready:Bool)->some View{
+ VStack(alignment:.leading,spacing:8){
+ HStack{Text(title).bold();Spacer();if ready{Image(systemName:"checkmark.circle.fill").foregroundStyle(.green)}}
+ Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+ Button(ready ? "Переустановить":"Установить"){c.install(speech)}.buttonStyle(.borderedProminent).tint(.teal).disabled(c.working)
+ }.padding(14).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
+ }
+}
+func testParts(){
+ let root=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+ try! fm.createDirectory(at:root,withIntermediateDirectories:true)
+ defer{try? fm.removeItem(at:root)}
+ let item=root.appendingPathComponent("file")
+ try! Data("abc".utf8).write(to:item)
+ try! verified(item,"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+ precondition((try? verified(item,"bad"))==nil)
+ let a=root.appendingPathComponent("bundle.tar.bz2")
+ precondition(readTool("/usr/bin/tar",["-cjf",a.path,"-C",root.path,"file"]) != "ERROR")
+ try! fm.removeItem(at:item)
+ try! extract(a,root)
+ precondition((try? String(contentsOf:item,encoding:.utf8))=="abc")
+ precondition((try? findExe(in:root,name:"ollama"))==nil)
+ let engine=root.appendingPathComponent("packed/folder")
+ let model=root.appendingPathComponent("data/"+profile)
+ for d in [engine.appendingPathComponent("bin"),engine.appendingPathComponent("lib"),model.appendingPathComponent("espeak-ng-data")]{try! fm.createDirectory(at:d,withIntermediateDirectories:true)}
+ let exe=engine.appendingPathComponent("bin/sherpa-onnx-offline-tts")
+ try! Data().write(to:exe)
+ try! fm.setAttributes([.posixPermissions:0o700],ofItemAtPath:exe.path)
+ for f in ["tokens.txt","ru_RU-dmitri-medium.onnx"]{try! Data().write(to:model.appendingPathComponent(f))}
+ try! prepareVoice(root)
+ precondition(fm.fileExists(atPath:root.appendingPathComponent(runtime+"/bin/sherpa-onnx-offline-tts").path))
+ print("Installer checks OK")
 }

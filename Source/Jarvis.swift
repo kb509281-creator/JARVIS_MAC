@@ -390,6 +390,7 @@ func readTool(_ path:String,_ args:[String])->String {
 }
 struct Console:View{
  @ObservedObject var pilot:Pilot
+ @ObservedObject var updates:Updates
  @ObservedObject var components=Components.shared
 
  let blue=Color(red:0.31,green:0.89,blue:0.98)
@@ -442,6 +443,16 @@ struct Console:View{
  if pilot.listening || pilot.busy{pilot.stop()}else{pilot.start()}
  }.buttonStyle(.borderedProminent).tint(pilot.listening ? .red:Color.teal).controlSize(.large)
  }
+ HStack{
+ Text(updates.status).font(.caption).foregroundStyle(.secondary)
+ Spacer()
+ if let item=updates.pending {
+ Button("Обновить Jarvis"){if pilot.listening || pilot.busy{pilot.stop()};updates.install(item)}.disabled(updates.busy).buttonStyle(.borderedProminent)
+ } else {
+ Button("Проверить обновления"){updates.check(report:true)}.disabled(updates.busy).controlSize(.small)
+ }
+ Button("GitHub…"){updates.choose()}.disabled(updates.busy).controlSize(.small)
+ }
  }.sheet(isPresented:$components.visible){Setup()}.padding(26).frame(width:590).background(RadialGradient(colors:[Color(red:0.04,green:0.16,blue:0.22),Color(red:0.025,green:0.05,blue:0.09)],center:.top,startRadius:0,endRadius:480)).preferredColorScheme(.dark)
  }
  func send(){if !pilot.input.isEmpty && !pilot.busy{pilot.run(pilot.input);pilot.input=""}}
@@ -485,7 +496,7 @@ struct Tray:View {
  }
  Divider()
  if let item=updates.pending {
- Button("Обновить до "+item.version+"…"){if pilot.listening || pilot.busy{pilot.stop()};updates.install(item)}.disabled(updates.busy)
+ Button("Обновить Jarvis (сборка "+String(item.build)+")…"){if pilot.listening || pilot.busy{pilot.stop()};updates.install(item)}.disabled(updates.busy)
  }
  Text(updates.status)
  Button("Настроить GitHub…"){updates.choose()}.disabled(updates.busy)
@@ -507,7 +518,7 @@ struct Tray:View {
  }
  }
  var body:some Scene{
- Window("Jarvis",id:"main"){Console(pilot:pilot)}.windowResizability(.contentSize).windowStyle(.hiddenTitleBar)
+ Window("Jarvis",id:"main"){Console(pilot:pilot,updates:updates)}.windowResizability(.contentSize).windowStyle(.hiddenTitleBar)
  MenuBarExtra {
  Tray(pilot:pilot,updates:updates)
  } label:{

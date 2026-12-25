@@ -32,8 +32,7 @@ permissions change, replace the token using the same menu.
 ## Release procedure
 
 1. Increase `CFBundleShortVersionString` and `CFBundleVersion` in Info.plist;
-   both version and monotonically increasing build must be newer than the
-   installed version. Keep the pinned release public key unchanged.
+   the build must always increase; the marketing version can stay 1.4. Use tag v1.4-b6 for build 6 and so on. Keep the pinned release public key unchanged.
 2. Run the existing local build and self-tests; verify the macOS binary.
 3. Create the three deterministic release files (no ZIP extraction):
 
@@ -41,8 +40,7 @@ permissions change, replace the token using the same menu.
 python3 scripts/package-release.py --key "$HOME/Library/Application Support/JarvisReleaseSigning/ed25519.key" --out /tmp/jarvis-release-v1.4
 ```
 
-4. Publish a non-draft, non-prerelease GitHub Release with tag exactly
-   `v<CFBundleShortVersionString>`. Attach all three files from the output
+4. Publish a non-draft, non-prerelease GitHub Release with tag `v<CFBundleShortVersionString>` for the first build, or `v1.4-b6` for subsequent builds. Attach all three files from the output
    directory: `Jarvis-Update.jarvisupdate`, `Jarvis-Update.manifest.json`,
    `Jarvis-Update.manifest.sig`. Publish only known, reviewed, tested source.
 5. The client verifies Ed25519 signature, tag/version/build, package byte
@@ -50,7 +48,7 @@ python3 scripts/package-release.py --key "$HOME/Library/Application Support/Jarv
    pinning and app identifier before running the installer. No GitHub
    Authorization header is sent to CDN redirects.
 6. Install with the explicit menu button. The signed installer builds and
-   tests in a temporary directory, keeps previous app versions, and launches
+   tests in a temporary directory, replaces the single Jarvis.app after keeping a backup outside Applications, and launches
    the new version only after success. Shared JarvisLocal data is not deleted.
 
 A failed download or signature never launches an installer. A local
