@@ -23,11 +23,26 @@ func reminderDraft(_ raw:String,now:Date=Date(),calendar:Calendar = .current)->R
         guard n>0,n<=604800/factor,!title.isEmpty else{return nil}
         return .init(title:title,when:.after(n*factor))
     }
-    if let g=groups(#"(каждый\s+день|ежедневно|завтра|сегодня)\s+в\s+([0-9]{1,2})[:. ]([0-9]{2})[\s,:]+(.+)"#),
-       let h=Int(g[1]),let m=Int(g[2]),(0...23).contains(h),(0...59).contains(m){
-        let title=clean(g[3]);guard !title.isEmpty else{return nil}
-        if ["каждый день","ежедневно"].contains(normalized(g[0])){return .init(title:title,when:.daily(h,m))}
-        let day=g[0].lowercased()=="завтра" ? calendar.date(byAdding:.day,value:1,to:now) : now
+    // Parse calendar time from the original text to preserve punctuation and message case.
+    let words=raw.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    let low=words.map { $0.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:",.!?")) }
+    if let index=low.firstIndex(where:{ ["каждый","ежедневно","завтра","сегодня"].contains($0) }){
+        let daily=low[index]=="каждый" || low[index]=="ежедневно"
+        var cursor=index+1
+        if low[index]=="каждый" {
+            guard cursor<low.count,low[cursor]=="день" else{return nil}
+            cursor+=1
+        }
+        guard cursor+2<words.count,low[cursor]=="в" else{return nil}
+        cursor+=1
+        let clock=words[cursor].trimmingCharacters(in:CharacterSet(charactersIn:",;!?"))
+        let pieces=clock.split(whereSeparator:{ $0==":" || $0=="." })
+        guard pieces.count==2,let h=Int(pieces[0]),let m=Int(pieces[1]),
+              (0...23).contains(h),(0...59).contains(m) else{return nil}
+        let title=clean(words.dropFirst(cursor+1).joined(separator:" "))
+        guard !title.isEmpty else{return nil}
+        if daily{return .init(title:title,when:.daily(h,m))}
+        let day=low[index]=="завтра" ? calendar.date(byAdding:.day,value:1,to:now) : now
         guard let day=day,let due=calendar.date(bySettingHour:h,minute:m,second:0,of:day),due>now else{return nil}
         return .init(title:title,when:.at(due))
     }
