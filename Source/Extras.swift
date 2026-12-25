@@ -6,13 +6,6 @@ func normalized(_ s:String)->String {
 }
 
 func extra(_ s:String,_ raw:String)->Action? {
- if s.hasPrefix("напиши в телеграм") || s.hasPrefix("напиши в telegram") {
- let pattern = #"(?i)напиши\s+в\s+(?:телеграмм?е?|telegram)[\s,:]+@?([a-z0-9_]+)[\s,:]+(?:текст[\s,:]+)?(.+)"#
- if let re=try? NSRegularExpression(pattern:pattern),let m=re.firstMatch(in:raw,range:NSRange(raw.startIndex...,in:raw)),let i=Range(m.range(at:1),in:raw),let j=Range(m.range(at:2),in:raw){
- return .message(String(raw[i]),String(raw[j]))
- }
- return .message("","")
- }
  for p in ["открой фильм ","найди фильм ","включи фильм "] where s.hasPrefix(p) {
  let title=String(s.dropFirst(p.count))
  if let r=title.range(of:" на ",options:.backwards){

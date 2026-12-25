@@ -8,23 +8,11 @@ var links:[String:String] {
  get {UserDefaults.standard.dictionary(forKey:"shortcuts") as? [String:String] ?? [:]}
  set {UserDefaults.standard.set(newValue,forKey:"shortcuts")}
 }
-func latency(_ a:Action)->UInt64 {
- switch a{
- case .close,.clarify:return 1450000000 // Wait for the full spoken target, not a partial “закрой программу”.
- case .mute,.step,.clock,.date,.battery,.stop:return 340000000
- case .open,.openSource:return 950000000
- case .teach,.unrecognized,.calendar:return 1550000000
- case .volume:return 510000000
- case .message,.film:return 1550000000
- case .search,.question,.weather,.market:return 1100000000
- default:return 780000000
- }
-}
 
 let apps = ["спотифай":"com.spotify.client","споти фай":"com.spotify.client","spotify":"com.spotify.client","хром":"com.google.Chrome","гугл хром":"com.google.Chrome","телега":"ru.keepcoder.Telegram","слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
 let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
 enum Action:Equatable {
- case calendar(CalendarDraft), teach(String,String), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+ case discordMessage(String,String), messageHelp, calendar(CalendarDraft), teach(String,String), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
 }
 func commandBody(_ input:String, voice:Bool)->String? {
  let words=normalized(input).split(separator:" ").map(String.init)
@@ -51,6 +39,7 @@ func parse(_ input:String, voice:Bool)->Action {
  if applicationCommand(s,closing:true) != nil || applicationCommand(s,closing:false) != nil{return .question(s)}
  break
  }
+ if let action=messengerIntent(input,s){return action}
  if let action=teachingAction(s){return action}
  if let action=calendarIntent(s){return action}
  if sourceRequest(s){return .openSource}
@@ -164,6 +153,10 @@ func readTool(_ path:String,_ args:[String])->String {
  private var installed=false
  private var generation=0
  private var debounce:Task<Void,Never>?
+ private let silence=SpeechSilenceGate()
+ private var bestPhrase=""
+ private var lastResponse=""
+ private var lastResponseAt=Date.distantPast
  private var speaker:AVAudioPlayer?
  private var active=0
  private var failures=0
@@ -221,6 +214,7 @@ func readTool(_ path:String,_ args:[String])->String {
  func listen(){
  guard listening && !busy else{return}
  clear()
+ silence.reset();bestPhrase=""
  guard let rec=rec,rec.isAvailable else{fail("Русское распознавание сейчас недоступно. Проверь настройки диктовки.");return}
  guard network || rec.supportsOnDeviceRecognition else{fail("На этом Mac нет локального распознавания русского. Можно разрешить обработку речи Apple и включить микрофон снова.");return}
  let r=SFSpeechAudioBufferRecognitionRequest();req=r
@@ -228,33 +222,38 @@ func readTool(_ path:String,_ args:[String])->String {
  r.shouldReportPartialResults=true;r.contextualStrings=["Джарвис","Спотифай","Spotify","Сафари","Стим","Телеграм","Дискорд","чат джипити"]
  let input=engine.inputNode, fmt=input.outputFormat(forBus:0)
  guard fmt.sampleRate>0 && fmt.channelCount>0 else{fail("Нет доступного микрофона.");return}
- input.installTap(onBus:0,bufferSize:1024,format:fmt){buffer,_ in r.append(buffer)}
+ let gate=silence
+ input.installTap(onBus:0,bufferSize:1024,format:fmt){buffer,_ in gate.inspect(buffer);r.append(buffer)}
  installed=true
  do{try engine.start()}catch{fail(error.localizedDescription);return}
  let id=generation
- status=dialogueUntil>Date() ? "Диалог • можешь продолжить вопрос" : followUntil>Date() ? "Слушаю команду без обращения" : "Слушаю • скажи «Джарвис» и команду"
+ status=dialogueUntil>Date() ? "Диалог • можешь продолжить вопрос" : followUntil>Date() ? "Слушаю команду без обращения" : "Слушаю • пауза 2 секунды завершает команду"
  let deadline=max(followUntil,dialogueUntil)
  let waitSeconds=max(0.1,min(21,deadline.timeIntervalSinceNow+0.1))
  Task{
  try? await Task.sleep(nanoseconds:UInt64(waitSeconds*1_000_000_000))
- if generation==id && listening && followUntil<Date() && dialogueUntil<Date(){status="Слушаю • скажи «Джарвис» и команду"}
+ if generation==id && listening && followUntil<Date() && dialogueUntil<Date(){status="Слушаю • пауза 2 секунды завершает команду"}
  }
  task=rec.recognitionTask(with:r){ [weak self] result,error in
  let phrase=result?.bestTranscription.formattedString ?? ""
- let final=result?.isFinal ?? false
  Task{@MainActor in
  guard let self=self,self.generation==id,self.listening else{return}
- if !phrase.isEmpty{self.heard=phrase;self.failures=0}
+ if !phrase.isEmpty{
+  self.heard=phrase;self.failures=0
+  if self.bestPhrase != phrase {self.bestPhrase=phrase;self.silence.text()}
+ }
  if error != nil && phrase.isEmpty && (error as NSError?)?.code != 1110 {
  self.failures+=1
  if self.failures>=4{self.fail("Не удалось распознать речь. Проверь микрофон и языковые настройки.");return}
  }
- self.debounce?.cancel()
+ guard self.debounce==nil else{return}
  self.debounce=Task{
- try? await Task.sleep(nanoseconds:final ? 50000000 : latency(self.spoken(phrase)))
- guard !Task.isCancelled,id==self.generation else{return}
- let a=self.spoken(phrase)
- if a == .ignore {self.listen()}else{self.run(phrase,voice:true)}
+  while !Task.isCancelled,id==self.generation,!self.silence.ready(){try? await Task.sleep(nanoseconds:100_000_000)}
+  guard !Task.isCancelled,id==self.generation else{return}
+  let phrase=self.bestPhrase
+  if Date().timeIntervalSince(self.lastResponseAt)<5,likelyEcho(phrase,self.lastResponse){self.listen();return}
+  let a=self.spoken(phrase)
+  if a == .ignore {self.listen()}else{self.run(phrase,voice:true)}
  }
  }
  }
@@ -280,9 +279,10 @@ func readTool(_ path:String,_ args:[String])->String {
  let file=try await renderVoice(response,dir:voiceDir)
  defer{if response != testLine && response != greeting{try? fm.removeItem(at:file)}}
  guard id==active else{return}
- let player=try AVAudioPlayer(contentsOf:file);speaker=player
+ let player=try AVAudioPlayer(contentsOf:file);speaker=player;player.enableRate=true;player.rate=0.93
  if !player.play(){throw Fault("Нет звука.")}
  while player.isPlaying && id==active{try? await Task.sleep(nanoseconds:50000000)}
+ lastResponse=response;lastResponseAt=Date();try? await Task.sleep(nanoseconds:450_000_000)
  }catch{if id==active{reply += "\nПроверь голос в разделе «Компоненты»."}}
  }
  guard id==active else{return}
@@ -351,7 +351,9 @@ func readTool(_ path:String,_ args:[String])->String {
  case .market(let q):
  if q.contains("акци") || q.contains("фондов"){return await perform(.search("фондовый рынок сегодня"))}
  return await quotes()
- case .message(let nick,let text):return draft(nick,text)
+ case .message(let nick,let text):return prepareMessenger(.telegram,nick,text)
+ case .discordMessage(let nick,let text):return prepareMessenger(.discord,nick,text)
+ case .messageHelp:return "Назови мессенджер, ник и текст: «Отправь сообщение в Телеграм @username текст Привет»."
  case .film(let title,let site):
  let targets=["ютуб":"https://www.youtube.com/results","youtube":"https://www.youtube.com/results","нетфликс":"https://www.netflix.com/search","netflix":"https://www.netflix.com/search","кинопоиск":"https://www.kinopoisk.ru/index.php"]
  if let base=targets[site] {
@@ -381,12 +383,12 @@ func readTool(_ path:String,_ args:[String])->String {
  var r=URLRequest(url:URL(string:c.base+"/api/chat")!,timeoutInterval:80)
  r.httpMethod="POST";r.setValue("application/json",forHTTPHeaderField:"Content-Type")
  let user=["role":"user","content":q]
- let msgs=[["role":"system","content":"Ты русскоязычный голосовой помощник пользователя. Отвечай естественно по-русски, помни предыдущие реплики разговора, допускай уточняющие вопросы. Без лишней разметки. Ты только беседуешь и не выполняешь действий. Если просят управлять Mac или команда неясна, подскажи точную команду (например, «Джарвис, закрой Telegram» или «Джарвис, закрой текущую программу»), но никогда не утверждай, что уже выполнил действие."]]+memory.suffix(12)+[user]
+ let msgs=[["role":"system","content":"Ты спокойный, уверенный и тактичный русскоязычный голосовой помощник. Отвечай по делу, короткими ясными предложениями, с лёгкой сдержанной интонацией. Не повторяй и не пересказывай слова пользователя; сразу отвечай на вопрос. Помни предыдущие реплики. Без лишней разметки. Ты только беседуешь и не выполняешь действий. Если просят управлять Mac или команда неясна, подскажи точную команду (например, «Джарвис, закрой Telegram» или «Джарвис, закрой текущую программу»), но никогда не утверждай, что уже выполнил действие."]]+memory.suffix(12)+[user]
  do{
  r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"messages":msgs,"options":["num_predict":fast ? 160 : 300]])
  let (data,_)=try await URLSession.shared.data(for:r)
  if let j=try JSONSerialization.jsonObject(with:data) as? [String:Any],let m=j["message"] as? [String:Any],let t=m["content"] as? String{
- memory += [user,["role":"assistant","content":t]];memory=Array(memory.suffix(12));return String(t.prefix(fast ? 680 : 1200))}
+ memory += [user,["role":"assistant","content":t]];memory=Array(memory.suffix(12));return conciseAnswer(String(t.prefix(fast ? 680 : 1200)),q)}
  }catch{}
  return "ИИ не ответил. Проверь локальный ИИ в разделе «Компоненты»."
  }
@@ -406,6 +408,10 @@ struct Console:View{
  ForEach(links.keys.sorted(),id: \.self){key in
  Button("Убрать «"+key+"»"){links.removeValue(forKey:key);pilot.reply="Команда убрана."}
  }
+ }.fixedSize()
+ Menu("Мессенджеры"){
+ Button("Добавить контакт Telegram…"){pilot.reply=bindMessenger(.telegram)}
+ Button("Добавить личный чат Discord…"){pilot.reply=bindMessenger(.discord)}
  }.fixedSize()
  Menu("Обучение"){
  Text("Команд: "+String(pilot.learning.mappings.count))
@@ -468,6 +474,7 @@ struct Console:View{
  
  Громкость 35 • Громче • Тише • Выключи звук • Включи звук
  Таймер на 10 минут • Отмени таймер
+ Отправь сообщение в Telegram @username текст Привет. Discord: добавь точную ссылку личного чата в «Мессенджеры», затем назови ник и текст. Передача после твоей проверки.
  Добавь в календарь созвон завтра в 15:30 на 30 минут (предпросмотр и подтверждение)
  Который час • Заряд • Какое сегодня число
  Найди в интернете катки в Хожуве
@@ -513,7 +520,7 @@ struct Tray:View {
  @StateObject private var pilot=Pilot()
  @StateObject private var updates=Updates()
  init(){
- if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();testLearning();testBinaryUpdate();testCalendar();exit(0)}
+ if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();testLearning();testBinaryUpdate();testCalendar();testVoiceTiming();testMessengers();exit(0)}
  if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--make-icon" {
   do { try makeJarvisIconSet(URL(fileURLWithPath:CommandLine.arguments[2]));exit(0) }
   catch { fputs("Icon generation failed\n",stderr);exit(1) }
