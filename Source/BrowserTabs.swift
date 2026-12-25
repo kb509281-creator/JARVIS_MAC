@@ -23,8 +23,8 @@ func browserSite(_ body:String)->String?{
 func browserIntent(_ n:String,raw:String?=nil)->Action?{
     if n.hasPrefix("не ") || explicitInformationQuestion(n) || [" и закрой "," и открой "," затем "," потом "].contains(where:n.contains){return nil}
     let close=["закрой","закрыть","убери","закрывай","заверши","закрий","close"]
-    let activate=["переключись на","перейди на","покажи","вернись на","перейди до","перемкнись на","switch to","activate"]
-    let open=["открой","открыть","запусти","перейди","откроешь"]
+    let activate=["переключись на","переключи меня на","перейди на","покажи","вернись на","перейди до","перемкнись на","switch to","activate"]
+    let open=["открой","открыть","запусти","перейди","откроешь","создай новую вкладку","новая вкладка","відкрий","open new tab","open a new tab"]
     let closing=close.contains(where:{n==$0||n.hasPrefix($0+" ")})
     let switching=activate.contains(where:{n==$0||n.hasPrefix($0+" ")})
     if (closing || switching) && (n.contains("вкладк") || n.contains("таб ") || n.contains("tab ")) {
@@ -39,20 +39,26 @@ func browserIntent(_ n:String,raw:String?=nil)->Action?{
         if n.contains("последн") || n.contains("которую ты открыл") || n.contains("которую открыл"){return route(site.map{"last:"+$0} ?? "last")}
         if let site=site{return route(site)}
         if n.contains("текущ") || n.contains("активн") || n.contains("эту вкладк") || n.contains("current tab"){return route("current")}
-        let ignored=Set(["закрой","закрыть","убери","закрывай","заверши","закрий","close","переключись","перейди","покажи","вернись","перемкнись","switch","to","activate","до","на","tab","вкладку","вкладка","вкладке","мне","там","с","в","сафари","safari","пожалуйста","сайта","сайт","которую","который"])
+        let ignored=Set(["закрой","закрыть","убери","закрывай","заверши","закрий","close","переключись","переключи","меня","перейди","покажи","вернись","перемкнись","switch","to","activate","до","на","tab","вкладку","вкладка","вкладке","мне","там","с","в","сафари","safari","пожалуйста","сайта","сайт","которую","который"])
         let title=words.filter{!ignored.contains($0)}.joined(separator:" ")
         if title.count>=3,title.count<=100{return route("title:"+title)}
         return .clarify("Какую вкладку Safari закрыть? Назови сайт, заголовок или номер вкладки.")
+    }
+    if open.contains(where:{n==$0||n.hasPrefix($0+" ")}),(n.contains("вкладк") || n.contains("new tab") || n.contains("в safari") || n.contains("в сафари") || n.contains("в браузере")),let raw=raw,let r=raw.range(of:#"https?://[^\s]+"#,options:.regularExpression){
+        let entered=String(raw[r]).trimmingCharacters(in:CharacterSet(charactersIn:"!?,;"))
+        guard validBrowserURL(entered) != nil else{return .clarify("Укажи корректный HTTP(S)-адрес без логина и пароля.")}
+        return .openBrowserQuery(entered)
     }
     if open.contains(where:{n==$0||n.hasPrefix($0+" ")}),let site=browserSite(n),
        n.contains("safari") || n.contains("сафари") || n.contains("вкладк") || n.contains("в браузере"){
         return .openBrowserTab(site)
     }
-    if open.contains(where:{n==$0||n.hasPrefix($0+" ")}),(n.contains("в safari") || n.contains("в сафари") || n.contains("в браузере")){
+    if open.contains(where:{n==$0||n.hasPrefix($0+" ")}),(n.contains("новую вкладку") || n.hasPrefix("новая вкладка") || n.contains("new tab") || n.contains("в safari") || n.contains("в сафари") || n.contains("в браузере")){
         if let raw=raw,let r=raw.range(of:#"https?://[^\s]+"#,options:.regularExpression){
             let address=String(raw[r]).trimmingCharacters(in:CharacterSet(charactersIn:"!?,;"))
             if validBrowserURL(address) != nil{return .openBrowserQuery(address)}
         }
+        if n.contains("новую вкладку") || n.hasPrefix("новая вкладка") || n.contains("new tab"){return .clarify("Укажи название известного сайта или точный HTTP(S)-адрес.")}
         let query=n.split(separator:" ").map(String.init).filter{!["открой","открыть","запусти","перейди","откроешь","мне","пожалуйста","сайт","в","сафари","safari","браузере","вкладку"].contains($0)}.joined(separator:" ")
         if !query.isEmpty,query.count<=180{return .openBrowserQuery(query)}
     }

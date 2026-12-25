@@ -5,7 +5,7 @@ private let timerUnits:[String:Int] = ["секунда":1,"секунду":1,"с
 private let timerHalves:[String:Int] = ["полминуты":30,"полчаса":1800,"пол минуты":30,"пол часа":1800,"пів хвилини":30,"півхвилини":30,"пів години":1800,"півгодини":1800,"half a minute":30,"half an hour":1800]
 private let timerCancel = Set(["cancel the timer","cancel timer","stop timer","выключи таймер","зупини таймер","останови таймер","отмени таймер","сбрось таймер","скасуй таймер","таймер отмена"])
 private let timerStatus = Set(["how much time is left on the timer","time left on timer","timer status","сколько времени осталось на таймере","сколько до конца таймера","сколько осталось времени на таймере","сколько осталось на таймере","скільки залишилося на таймері","скільки часу на таймері","таймер сколько осталось"])
-private let timerPrefix = #"^(?:(?:поставь|поставить|запусти|включи|установи|постав|запусти|увімкни)\s+(?:мне\s+)?таймер(?:\s+на)?|таймер(?:\s+на)?|засеки|засечь|відлічи|відрахуй|засічи|set\s+(?:a\s+|the\s+)?timer(?:\s+for)?|start\s+(?:a\s+|the\s+)?timer(?:\s+for)?|timer(?:\s+for)?)\s+"#
+private let timerPrefix = #"^(?:(?:поставь|поставить|заведи|запусти|включи|установи|постав|запусти|увімкни)\s+(?:мне\s+)?таймер(?:\s+на)?|таймер(?:\s+на)?|засеки(?:\s+мне)?|засечь|відлічи|відрахуй|засічи|set\s+(?:a\s+|the\s+)?timer(?:\s+for)?|start\s+(?:a\s+|the\s+)?timer(?:\s+for)?|timer(?:\s+for)?)\s+"#
 func timerIntent(_ body:String,raw:String)->Action? {
     var n=body
     for (a,b) in [("п ять","п'ять"),("дев ять","дев'ять"),("п ятнадцять","п'ятнадцять")]{n=n.replacingOccurrences(of:a,with:b)}

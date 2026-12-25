@@ -6,9 +6,10 @@ UNITS={"секунда":1,"секунду":1,"секунды":1,"секунд":1
 CANCEL={"отмени таймер","сбрось таймер","выключи таймер","останови таймер","таймер отмена","скасуй таймер","зупини таймер","cancel timer","stop timer","cancel the timer"}
 STATUS={"сколько осталось на таймере","сколько осталось времени на таймере","сколько времени осталось на таймере","сколько до конца таймера","таймер сколько осталось","скільки залишилося на таймері","скільки часу на таймері","time left on timer","how much time is left on the timer","timer status"}
 HALVES={"полминуты":30,"полчаса":1800,"пол минуты":30,"пол часа":1800,"пів хвилини":30,"півхвилини":30,"пів години":1800,"півгодини":1800,"half a minute":30,"half an hour":1800}
-PREFIX=r"^(?:(?:поставь|поставить|запусти|включи|установи|постав|запусти|увімкни)\s+(?:мне\s+)?таймер(?:\s+на)?|таймер(?:\s+на)?|засеки|засечь|відлічи|відрахуй|засічи|set\s+(?:a\s+|the\s+)?timer(?:\s+for)?|start\s+(?:a\s+|the\s+)?timer(?:\s+for)?|timer(?:\s+for)?)\s+"
+PREFIX=r"^(?:(?:поставь|поставить|заведи|запусти|включи|установи|постав|запусти|увімкни)\s+(?:мне\s+)?таймер(?:\s+на)?|таймер(?:\s+на)?|засеки(?:\s+мне)?|засечь|відлічи|відрахуй|засічи|set\s+(?:a\s+|the\s+)?timer(?:\s+for)?|start\s+(?:a\s+|the\s+)?timer(?:\s+for)?|timer(?:\s+for)?)\s+"
 def timer_intent(raw:str)->tuple[str,str]|None:
     n=" ".join(raw.lower().replace("ё","е").replace("’","'").strip(" ,.?!").split())
+    n=re.sub(r" (?:пожалуйста|плиз|будь ласка)$","",n)
     if n in CANCEL:return ("timer_cancel","")
     if n in STATUS:return ("timer_status","")
     # Full-string grammar, never discard minus signs, embedded quotes, decimals or extra commands.

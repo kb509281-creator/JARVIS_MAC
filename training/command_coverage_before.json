@@ -1,0 +1,952 @@
+{
+  "count": 118,
+  "correct": 87,
+  "median_ms": 0.032999,
+  "p95_ms": 0.1859555,
+  "results": [
+    {
+      "phrase": "а можешь открыть мне Дискорд",
+      "expected_kind": "open",
+      "expected_slot": "дискорд",
+      "actual_kind": "open",
+      "actual_slot": "дискорд",
+      "ok": true
+    },
+    {
+      "phrase": "не мог бы ты запустить Firefox",
+      "expected_kind": "open",
+      "expected_slot": "firefox",
+      "actual_kind": "open",
+      "actual_slot": "firefox",
+      "ok": true
+    },
+    {
+      "phrase": "зайди в телегу",
+      "expected_kind": "open",
+      "expected_slot": "телегу",
+      "actual_kind": "open",
+      "actual_slot": "телегу",
+      "ok": true
+    },
+    {
+      "phrase": "мне нужно открыть Google Chrome",
+      "expected_kind": "open",
+      "expected_slot": "google chrome",
+      "actual_kind": "open",
+      "actual_slot": "google chrome",
+      "ok": true
+    },
+    {
+      "phrase": "открой приложение Календарь",
+      "expected_kind": "open",
+      "expected_slot": "календарь",
+      "actual_kind": "open",
+      "actual_slot": "календарь",
+      "ok": true
+    },
+    {
+      "phrase": "открой-ка Steam",
+      "expected_kind": "open",
+      "expected_slot": "steam",
+      "actual_kind": "open",
+      "actual_slot": "steam",
+      "ok": true
+    },
+    {
+      "phrase": "запусти пожалуйста Discord",
+      "expected_kind": "open",
+      "expected_slot": "discord",
+      "actual_kind": "open",
+      "actual_slot": "discord",
+      "ok": true
+    },
+    {
+      "phrase": "запустишь программу ChatGPT?",
+      "expected_kind": "open",
+      "expected_slot": "chatgpt",
+      "actual_kind": "open",
+      "actual_slot": "chatgpt",
+      "ok": true
+    },
+    {
+      "phrase": "відкрий Telegram будь ласка",
+      "expected_kind": "open",
+      "expected_slot": "telegram",
+      "actual_kind": "open",
+      "actual_slot": "telegram будь ласка",
+      "ok": false
+    },
+    {
+      "phrase": "open Firefox",
+      "expected_kind": "open",
+      "expected_slot": "firefox",
+      "actual_kind": "open",
+      "actual_slot": "firefox",
+      "ok": true
+    },
+    {
+      "phrase": "покажи приложение Telegram",
+      "expected_kind": "open",
+      "expected_slot": "telegram",
+      "actual_kind": "chat",
+      "actual_slot": "покажи приложение Telegram",
+      "ok": false
+    },
+    {
+      "phrase": "открывай браузер",
+      "expected_kind": "open",
+      "expected_slot": "браузер",
+      "actual_kind": "chat",
+      "actual_slot": "открывай браузер",
+      "ok": false
+    },
+    {
+      "phrase": "мне бы хотелось открыть калькулятор",
+      "expected_kind": "open",
+      "expected_slot": "калькулятор",
+      "actual_kind": "chat",
+      "actual_slot": "мне бы хотелось открыть калькулятор",
+      "ok": false
+    },
+    {
+      "phrase": "перекинь меня в Telegram",
+      "expected_kind": "open",
+      "expected_slot": "telegram",
+      "actual_kind": "chat",
+      "actual_slot": "перекинь меня в Telegram",
+      "ok": false
+    },
+    {
+      "phrase": "вруби Discord",
+      "expected_kind": "open",
+      "expected_slot": "discord",
+      "actual_kind": "chat",
+      "actual_slot": "вруби Discord",
+      "ok": false
+    },
+    {
+      "phrase": "закрий додаток Firefox",
+      "expected_kind": "close",
+      "expected_slot": "firefox",
+      "actual_kind": "close",
+      "actual_slot": "firefox",
+      "ok": true
+    },
+    {
+      "phrase": "закрой мне Telegram пожалуйста",
+      "expected_kind": "close",
+      "expected_slot": "telegram",
+      "actual_kind": "close",
+      "actual_slot": "telegram",
+      "ok": true
+    },
+    {
+      "phrase": "выйди из Телеграма",
+      "expected_kind": "close",
+      "expected_slot": "телеграма",
+      "actual_kind": "close",
+      "actual_slot": "телеграма",
+      "ok": true
+    },
+    {
+      "phrase": "выруби Discord",
+      "expected_kind": "close",
+      "expected_slot": "discord",
+      "actual_kind": "close",
+      "actual_slot": "discord",
+      "ok": true
+    },
+    {
+      "phrase": "мне бы закрыть Chrome",
+      "expected_kind": "close",
+      "expected_slot": "chrome",
+      "actual_kind": "close",
+      "actual_slot": "chrome",
+      "ok": true
+    },
+    {
+      "phrase": "заверши работу Firefox",
+      "expected_kind": "close",
+      "expected_slot": "firefox",
+      "actual_kind": "close",
+      "actual_slot": "firefox",
+      "ok": true
+    },
+    {
+      "phrase": "закрой-ка Safari",
+      "expected_kind": "close",
+      "expected_slot": "safari",
+      "actual_kind": "close",
+      "actual_slot": "safari",
+      "ok": true
+    },
+    {
+      "phrase": "quit Firefox",
+      "expected_kind": "close",
+      "expected_slot": "firefox",
+      "actual_kind": "close",
+      "actual_slot": "firefox",
+      "ok": true
+    },
+    {
+      "phrase": "закрий Firefox будь ласка",
+      "expected_kind": "close",
+      "expected_slot": "firefox",
+      "actual_kind": "close",
+      "actual_slot": "firefox будь ласка",
+      "ok": false
+    },
+    {
+      "phrase": "убери приложение Discord",
+      "expected_kind": "close",
+      "expected_slot": "discord",
+      "actual_kind": "chat",
+      "actual_slot": "убери приложение Discord",
+      "ok": false
+    },
+    {
+      "phrase": "заверши программу Telegram",
+      "expected_kind": "close",
+      "expected_slot": "telegram",
+      "actual_kind": "chat",
+      "actual_slot": "заверши программу Telegram",
+      "ok": false
+    },
+    {
+      "phrase": "выключи приложение Spotify",
+      "expected_kind": "close",
+      "expected_slot": "spotify",
+      "actual_kind": "close",
+      "actual_slot": "spotify",
+      "ok": true
+    },
+    {
+      "phrase": "перейди на вкладку YouTube",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "переключись на вкладку youtube",
+      "ok": true
+    },
+    {
+      "phrase": "покажи вкладку Google Docs",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "переключись на вкладку google docs",
+      "ok": true
+    },
+    {
+      "phrase": "переключись на третью вкладку",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "переключись на третью вкладку",
+      "ok": true
+    },
+    {
+      "phrase": "перемкнись на вкладку GitHub",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "переключись на вкладку github",
+      "ok": true
+    },
+    {
+      "phrase": "close tab GitHub",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "закрой tab github",
+      "ok": true
+    },
+    {
+      "phrase": "закрой вкладку с расписанием",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "закрой вкладку с расписанием",
+      "ok": true
+    },
+    {
+      "phrase": "убери вторую вкладку",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "закрой вторую вкладку",
+      "ok": true
+    },
+    {
+      "phrase": "перейди на вкладку номер четыре",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "tab",
+      "actual_slot": "переключись на вкладку номер четыре",
+      "ok": true
+    },
+    {
+      "phrase": "открой новую вкладку https://example.com/AbC?q=Test",
+      "expected_kind": "tab_open",
+      "expected_slot": "https://example.com/AbC?q=Test",
+      "actual_kind": "tab_open",
+      "actual_slot": "https://example.com/AbC?q=Test",
+      "ok": true
+    },
+    {
+      "phrase": "создай новую вкладку YouTube",
+      "expected_kind": "tab_open",
+      "expected_slot": "https://www.youtube.com/",
+      "actual_kind": "tab_open",
+      "actual_slot": "https://www.youtube.com/",
+      "ok": true
+    },
+    {
+      "phrase": "новая вкладка YouTube",
+      "expected_kind": "tab_open",
+      "expected_slot": "https://www.youtube.com/",
+      "actual_kind": "chat",
+      "actual_slot": "новая вкладка YouTube",
+      "ok": false
+    },
+    {
+      "phrase": "переключи меня на вкладку Netflix",
+      "expected_kind": "tab",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "переключи меня на вкладку Netflix",
+      "ok": false
+    },
+    {
+      "phrase": "открой в браузере GitHub",
+      "expected_kind": "tab_open",
+      "expected_slot": "https://github.com/",
+      "actual_kind": "open",
+      "actual_slot": "в браузере github",
+      "ok": false
+    },
+    {
+      "phrase": "закрой вкладку YouTube и GitHub",
+      "expected_kind": "tab_clarify",
+      "expected_slot": null,
+      "actual_kind": "tab_clarify",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "открой новую вкладку непонятный сайт",
+      "expected_kind": "tab_clarify",
+      "expected_slot": null,
+      "actual_kind": "tab_clarify",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "включи песню Hands Up из моих любимых песен",
+      "expected_kind": "favorite_track",
+      "expected_slot": "Hands Up",
+      "actual_kind": "favorite_track",
+      "actual_slot": "Hands Up",
+      "ok": true
+    },
+    {
+      "phrase": "вруби трек Фары в любимых треках",
+      "expected_kind": "favorite_track",
+      "expected_slot": "Фары",
+      "actual_kind": "favorite_track",
+      "actual_slot": "Фары",
+      "ok": true
+    },
+    {
+      "phrase": "поставь трек в любимых песнях Оружие",
+      "expected_kind": "favorite_track",
+      "expected_slot": "Оружие",
+      "actual_kind": "favorite_track",
+      "actual_slot": "Оружие",
+      "ok": true
+    },
+    {
+      "phrase": "включи композицию под названием Test Song из избранных песен",
+      "expected_kind": "favorite_track",
+      "expected_slot": "Test Song",
+      "actual_kind": "favorite_track",
+      "actual_slot": "под названием Test Song",
+      "ok": false
+    },
+    {
+      "phrase": "покажи мои любимые треки",
+      "expected_kind": "favorites",
+      "expected_slot": null,
+      "actual_kind": "favorites",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "найди песню Test Song в Apple Music",
+      "expected_kind": "music",
+      "expected_slot": "Test Song",
+      "actual_kind": "music",
+      "actual_slot": "Test Song",
+      "ok": true
+    },
+    {
+      "phrase": "подбери музыку для работы",
+      "expected_kind": "music",
+      "expected_slot": "для работы",
+      "actual_kind": "music",
+      "actual_slot": "для работы",
+      "ok": true
+    },
+    {
+      "phrase": "поищи музыку для отдыха",
+      "expected_kind": "music",
+      "expected_slot": "для отдыха",
+      "actual_kind": "chat",
+      "actual_slot": "поищи музыку для отдыха",
+      "ok": false
+    },
+    {
+      "phrase": "поставь музыку для концентрации",
+      "expected_kind": "music",
+      "expected_slot": "для концентрации",
+      "actual_kind": "chat",
+      "actual_slot": "поставь музыку для концентрации",
+      "ok": false
+    },
+    {
+      "phrase": "включи мой любимый трек Test Song",
+      "expected_kind": "favorite_track",
+      "expected_slot": "Test Song",
+      "actual_kind": "chat",
+      "actual_slot": "включи мой любимый трек Test Song",
+      "ok": false
+    },
+    {
+      "phrase": "запускай режим работы",
+      "expected_kind": "mode",
+      "expected_slot": "work",
+      "actual_kind": "chat",
+      "actual_slot": "запускай режим работы",
+      "ok": false
+    },
+    {
+      "phrase": "давай поработаем",
+      "expected_kind": "mode",
+      "expected_slot": "work",
+      "actual_kind": "mode",
+      "actual_slot": "work",
+      "ok": true
+    },
+    {
+      "phrase": "поработаем немного",
+      "expected_kind": "mode",
+      "expected_slot": "work",
+      "actual_kind": "chat",
+      "actual_slot": "поработаем немного",
+      "ok": false
+    },
+    {
+      "phrase": "пора работать",
+      "expected_kind": "mode",
+      "expected_slot": "work",
+      "actual_kind": "mode",
+      "actual_slot": "work",
+      "ok": true
+    },
+    {
+      "phrase": "время отдыхать",
+      "expected_kind": "mode",
+      "expected_slot": "rest",
+      "actual_kind": "mode",
+      "actual_slot": "rest",
+      "ok": true
+    },
+    {
+      "phrase": "перейди в режим отдыха",
+      "expected_kind": "mode",
+      "expected_slot": "rest",
+      "actual_kind": "mode",
+      "actual_slot": "rest",
+      "ok": true
+    },
+    {
+      "phrase": "давай отдохнём",
+      "expected_kind": "mode",
+      "expected_slot": "rest",
+      "actual_kind": "mode",
+      "actual_slot": "rest",
+      "ok": true
+    },
+    {
+      "phrase": "отдохни и помолчи",
+      "expected_kind": "mode",
+      "expected_slot": "quiet",
+      "actual_kind": "chat",
+      "actual_slot": "отдохни и помолчи",
+      "ok": false
+    },
+    {
+      "phrase": "переходи в тихий режим",
+      "expected_kind": "mode",
+      "expected_slot": "quiet",
+      "actual_kind": "mode",
+      "actual_slot": "quiet",
+      "ok": true
+    },
+    {
+      "phrase": "тихий режим пожалуйста",
+      "expected_kind": "mode",
+      "expected_slot": "quiet",
+      "actual_kind": "chat",
+      "actual_slot": "тихий режим пожалуйста",
+      "ok": false
+    },
+    {
+      "phrase": "режим відпочинку",
+      "expected_kind": "mode",
+      "expected_slot": "rest",
+      "actual_kind": "mode",
+      "actual_slot": "rest",
+      "ok": true
+    },
+    {
+      "phrase": "work mode",
+      "expected_kind": "mode",
+      "expected_slot": "work",
+      "actual_kind": "mode",
+      "actual_slot": "work",
+      "ok": true
+    },
+    {
+      "phrase": "засеки 12 секунд",
+      "expected_kind": "timer",
+      "expected_slot": "12",
+      "actual_kind": "timer",
+      "actual_slot": "12",
+      "ok": true
+    },
+    {
+      "phrase": "поставь таймер на тридцать минут",
+      "expected_kind": "timer",
+      "expected_slot": "1800",
+      "actual_kind": "timer",
+      "actual_slot": "1800",
+      "ok": true
+    },
+    {
+      "phrase": "таймер на две минуты",
+      "expected_kind": "timer",
+      "expected_slot": "120",
+      "actual_kind": "timer",
+      "actual_slot": "120",
+      "ok": true
+    },
+    {
+      "phrase": "поставь 5 минут таймер",
+      "expected_kind": "timer",
+      "expected_slot": "300",
+      "actual_kind": "timer",
+      "actual_slot": "300",
+      "ok": true
+    },
+    {
+      "phrase": "start a timer for ten seconds",
+      "expected_kind": "timer",
+      "expected_slot": "10",
+      "actual_kind": "timer",
+      "actual_slot": "10",
+      "ok": true
+    },
+    {
+      "phrase": "постав таймер на п’ять хвилин",
+      "expected_kind": "timer",
+      "expected_slot": "300",
+      "actual_kind": "timer",
+      "actual_slot": "300",
+      "ok": true
+    },
+    {
+      "phrase": "таймер на полчаса",
+      "expected_kind": "timer",
+      "expected_slot": "1800",
+      "actual_kind": "timer",
+      "actual_slot": "1800",
+      "ok": true
+    },
+    {
+      "phrase": "сколько осталось времени на таймере",
+      "expected_kind": "timer_status",
+      "expected_slot": null,
+      "actual_kind": "timer_status",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "останови таймер",
+      "expected_kind": "timer_cancel",
+      "expected_slot": null,
+      "actual_kind": "timer_cancel",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "set timer for 1 hour",
+      "expected_kind": "timer",
+      "expected_slot": "3600",
+      "actual_kind": "timer",
+      "actual_slot": "3600",
+      "ok": true
+    },
+    {
+      "phrase": "поставь таймер на одну минуту пожалуйста",
+      "expected_kind": "timer",
+      "expected_slot": "60",
+      "actual_kind": "timer_invalid",
+      "actual_slot": "",
+      "ok": false
+    },
+    {
+      "phrase": "заведи таймер на 10 минут",
+      "expected_kind": "timer",
+      "expected_slot": "600",
+      "actual_kind": "chat",
+      "actual_slot": "заведи таймер на 10 минут",
+      "ok": false
+    },
+    {
+      "phrase": "засеки мне 30 секунд",
+      "expected_kind": "timer",
+      "expected_slot": "30",
+      "actual_kind": "timer_invalid",
+      "actual_slot": "",
+      "ok": false
+    },
+    {
+      "phrase": "поставь таймер 10 мин",
+      "expected_kind": "timer",
+      "expected_slot": "600",
+      "actual_kind": "timer",
+      "actual_slot": "600",
+      "ok": true
+    },
+    {
+      "phrase": "таймер на -3 минуты",
+      "expected_kind": "timer_invalid",
+      "expected_slot": null,
+      "actual_kind": "timer_invalid",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "таймер на 1.5 минуты",
+      "expected_kind": "timer_invalid",
+      "expected_slot": null,
+      "actual_kind": "timer_invalid",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "посмотри на экран, пожалуйста, что тут",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "screen_help",
+      "actual_slot": "посмотри на экран, пожалуйста, что тут",
+      "ok": true
+    },
+    {
+      "phrase": "глянь на мое окно",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "глянь на мое окно",
+      "ok": false
+    },
+    {
+      "phrase": "проанализируй мой экран",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "screen_help",
+      "actual_slot": "проанализируй мой экран",
+      "ok": true
+    },
+    {
+      "phrase": "проверь что я делаю на экране",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "screen_help",
+      "actual_slot": "проверь что я делаю на экране",
+      "ok": true
+    },
+    {
+      "phrase": "посмотри, что сейчас не так в моём окне",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "посмотри, что сейчас не так в моём окне",
+      "ok": false
+    },
+    {
+      "phrase": "проверь правильно ли я здесь делаю",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "screen_help",
+      "actual_slot": "проверь правильно ли я здесь делаю",
+      "ok": true
+    },
+    {
+      "phrase": "помоги здесь на экране",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "помоги здесь на экране",
+      "ok": false
+    },
+    {
+      "phrase": "подскажи куда тут нажать",
+      "expected_kind": "screen_help",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "подскажи куда тут нажать",
+      "ok": false
+    },
+    {
+      "phrase": "запомни команду Фокус означает режим работы",
+      "expected_kind": "alias_save",
+      "expected_slot": "фокус\nдавай поработаем",
+      "actual_kind": "alias_save",
+      "actual_slot": "фокус\nдавай поработаем",
+      "ok": true
+    },
+    {
+      "phrase": "выполни команду Фокус",
+      "expected_kind": "alias_run",
+      "expected_slot": "фокус",
+      "actual_kind": "alias_run",
+      "actual_slot": "фокус",
+      "ok": true
+    },
+    {
+      "phrase": "забудь команду Фокус",
+      "expected_kind": "alias_forget",
+      "expected_slot": "фокус",
+      "actual_kind": "alias_forget",
+      "actual_slot": "фокус",
+      "ok": true
+    },
+    {
+      "phrase": "мои команды",
+      "expected_kind": "alias_list",
+      "expected_slot": null,
+      "actual_kind": "alias_list",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "узнай в интернете спектр света",
+      "expected_kind": "reference",
+      "expected_slot": "спектр света",
+      "actual_kind": "reference",
+      "actual_slot": "спектр света",
+      "ok": true
+    },
+    {
+      "phrase": "поищи информацию в интернете квантовая физика",
+      "expected_kind": "reference",
+      "expected_slot": "квантовая физика",
+      "actual_kind": "reference",
+      "actual_slot": "квантовая физика",
+      "ok": true
+    },
+    {
+      "phrase": "найди справку в интернете электричество",
+      "expected_kind": "reference",
+      "expected_slot": "электричество",
+      "actual_kind": "reference",
+      "actual_slot": "электричество",
+      "ok": true
+    },
+    {
+      "phrase": "поищи в интернете почему небо голубое",
+      "expected_kind": "search",
+      "expected_slot": "почему небо голубое",
+      "actual_kind": "chat",
+      "actual_slot": "поищи в интернете почему небо голубое",
+      "ok": false
+    },
+    {
+      "phrase": "загугли историю авиации",
+      "expected_kind": "search",
+      "expected_slot": "историю авиации",
+      "actual_kind": "search",
+      "actual_slot": "историю авиации",
+      "ok": true
+    },
+    {
+      "phrase": "напомни через 5 минут Проверить заказ",
+      "expected_kind": "reminder",
+      "expected_slot": "через 5 минут Проверить заказ",
+      "actual_kind": "reminder",
+      "actual_slot": "через 5 минут Проверить заказ",
+      "ok": true
+    },
+    {
+      "phrase": "запиши Пожалуйста, не забудь книгу",
+      "expected_kind": "note",
+      "expected_slot": "Пожалуйста, не забудь книгу",
+      "actual_kind": "note",
+      "actual_slot": "Пожалуйста, не забудь книгу",
+      "ok": true
+    },
+    {
+      "phrase": "сохрани заметку Купить молоко",
+      "expected_kind": "note",
+      "expected_slot": "Купить молоко",
+      "actual_kind": "chat",
+      "actual_slot": "сохрани заметку Купить молоко",
+      "ok": false
+    },
+    {
+      "phrase": "покажи мои заметки",
+      "expected_kind": "notes",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "покажи мои заметки",
+      "ok": false
+    },
+    {
+      "phrase": "напиши в Телеграме @example_user: Привет!",
+      "expected_kind": "telegram",
+      "expected_slot": "@example_user: Привет!",
+      "actual_kind": "telegram",
+      "actual_slot": "@example_user: Привет!",
+      "ok": true
+    },
+    {
+      "phrase": "стоп",
+      "expected_kind": "stop",
+      "expected_slot": null,
+      "actual_kind": "stop",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "не открывай Safari",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "не открывай Safari",
+      "ok": true
+    },
+    {
+      "phrase": "как закрыть браузер?",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "как закрыть браузер?",
+      "ok": true
+    },
+    {
+      "phrase": "я передумал, не закрывай Safari",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "я передумал, не закрывай Safari",
+      "ok": true
+    },
+    {
+      "phrase": "если скажу открой Discord, что случится?",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "если скажу открой Discord, что случится?",
+      "ok": true
+    },
+    {
+      "phrase": "цитата закрой Firefox",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "цитата закрой Firefox",
+      "ok": true
+    },
+    {
+      "phrase": "что будет если включить музыку",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "что будет если включить музыку",
+      "ok": true
+    },
+    {
+      "phrase": "как поставить таймер на 10 минут",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "как поставить таймер на 10 минут",
+      "ok": true
+    },
+    {
+      "phrase": "не ставь таймер на 10 минут",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "не ставь таймер на 10 минут",
+      "ok": true
+    },
+    {
+      "phrase": "расскажи о времени до экзамена",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "расскажи о времени до экзамена",
+      "ok": true
+    },
+    {
+      "phrase": "почему ноутбук долго запускается",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "chat",
+      "actual_slot": "почему ноутбук долго запускается",
+      "ok": true
+    },
+    {
+      "phrase": "«открой Safari»",
+      "expected_kind": "chat",
+      "expected_slot": null,
+      "actual_kind": "open",
+      "actual_slot": "safari",
+      "ok": false
+    },
+    {
+      "phrase": "запомни команду Тест означает открой /bin/bash",
+      "expected_kind": "alias_invalid",
+      "expected_slot": null,
+      "actual_kind": "alias_invalid",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "запомни команду Тест означает закрой Safari",
+      "expected_kind": "alias_invalid",
+      "expected_slot": null,
+      "actual_kind": "alias_invalid",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "запомни команду Тест означает отправь сообщение",
+      "expected_kind": "alias_invalid",
+      "expected_slot": null,
+      "actual_kind": "alias_invalid",
+      "actual_slot": "",
+      "ok": true
+    },
+    {
+      "phrase": "открой новую вкладку https://example.com",
+      "expected_kind": "tab_open",
+      "expected_slot": "https://example.com",
+      "actual_kind": "tab_open",
+      "actual_slot": "https://example.com",
+      "ok": true
+    }
+  ]
+}

@@ -4,6 +4,19 @@ import AppKit
 func musicIntent(_ body:String,_ raw:String)->Action?{
     guard !body.hasPrefix("не "),!explicitInformationQuestion(body) else{return nil}
     let n=normalized(body)
+    // Explicit "my favorite track NAME" never falls through to a catalog search.
+    if n.hasPrefix("включи мой любимый трек ") || n.hasPrefix("вруби мой любимый трек ") || n.hasPrefix("поставь мой любимый трек ") || n.hasPrefix("включи мою любимую песню ") {
+        if let m=try? NSRegularExpression(pattern:#"(?i)(?:мой любимый трек|мою любимую песню)\s+(.+)$"#),let match=m.firstMatch(in:raw,range:NSRange(raw.startIndex...,in:raw)),let r=Range(match.range(at:1),in:raw){
+            let title=String(raw[r]).trimmingCharacters(in:.whitespacesAndNewlines.union(CharacterSet(charactersIn:"“”\"?!")))
+            if (2...180).contains(title.count){return .favoriteTrack(title)}
+        }
+        return .clarify("Назови точный любимый трек.")
+    }
+    if ["включи музыку из любимых песен","включи музыку в любимых песнях","вруби музыку из любимых песен","включи музыку из избранных песен","включи мою любимую музыку"].contains(n){return .favoriteMusic(true)}
+    for prefix in ["поищи музыку ","найди музыку ","подбери музыку ","поставь музыку ","включи музыку ","вруби музыку "] where n.hasPrefix(prefix){
+        let q=String(n.dropFirst(prefix.count))
+        if !q.isEmpty,q.count<=160,!q.contains("любим"),!q.contains("избран"){return .musicSearch(q)}
+    }
     let wantsMusic=["apple music","эпл мюзик","епл мюзик","эпл мьюзик","епл мьюзик","apple мюзик","любимые песни","любимые треки","избранные песни","любимых песнях","любимых треках","избранных песнях","песню ","трек ","композицию "].contains(where:n.contains)
     guard wantsMusic else{return nil}
     let play=["включи","вруби","запусти","поставь"].contains{n==$0||n.hasPrefix($0+" ")}
