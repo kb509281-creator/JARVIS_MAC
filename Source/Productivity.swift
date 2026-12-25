@@ -17,7 +17,29 @@ func reminderDraft(_ raw:String,now:Date=Date(),calendar:Calendar = .current)->R
     func clean(_ s:String)->String{String(s.trimmingCharacters(in:.whitespacesAndNewlines).prefix(400))}
     if let g=groups(#"(?:напомни|напоминай)\s+(?:мне\s+)?через\s+([0-9]+|одну|один|две|два|три|четыре|пять|десять|пятнадцать|тридцать)\s+(секунд[уы]?|минут[уы]?|час[аов]*)[\s,:]+(.+)"#){
         let n=Int(g[0]) ?? ["одну":1,"один":1,"две":2,"два":2,"три":3,"четыре":4,"пять":5,"десять":10,"пятнадцать":15,"тридцать":30][g[0].lowercased()] ?? 0
-        let unit=g[1].lo…738 tokens truncated…ния","какие напоминания","список напоминаний"].contains(n){return .listReminders}
+        let unit=g[1].lowercased()
+        let factor=unit.hasPrefix("сек") ? 1 : unit.hasPrefix("мин") ? 60 : 3600
+        let title=clean(g[2])
+        guard n>0,n<=604800/factor,!title.isEmpty else{return nil}
+        return .init(title:title,when:.after(n*factor))
+    }
+    if let g=groups(#"(?:напомни|напоминай)\s+(?:мне\s+)?(каждый день|ежедневно|завтра|сегодня)\s+в\s+([0-9]{1,2})[:.]([0-9]{2})[\s,:]+(.+)"#),
+       let h=Int(g[1]),let m=Int(g[2]),(0...23).contains(h),(0...59).contains(m){
+        let title=clean(g[3]);guard !title.isEmpty else{return nil}
+        if ["каждый день","ежедневно"].contains(g[0].lowercased()){return .init(title:title,when:.daily(h,m))}
+        let day=g[0].lowercased()=="завтра" ? calendar.date(byAdding:.day,value:1,to:now) : now
+        guard let day=day,let due=calendar.date(bySettingHour:h,minute:m,second:0,of:day),due>now else{return nil}
+        return .init(title:title,when:.at(due))
+    }
+    return nil
+}
+func productivityIntent(_ n:String,_ raw:String)->Action?{
+    if ["давай отдохнем","отдохнем","режим отдыха","включи режим отдыха","расслабимся"].contains(n){return .relaxMode}
+    if ["давай поработаем","давай по работаем","поработаем","по работаем","режим работы","включи режим работы"].contains(n){return .workMode}
+    if ["помолчи","тихий режим","усни","режим сна","режим тишины"].contains(n){return .quietMode}
+    if ["диагностика","почему мак тормозит","что тормозит мак","проверь систему"].contains(n){return .diagnose}
+    if ["покажи заметки","мои заметки","список заметок"].contains(n){return .listNotes}
+    if ["покажи напоминания","мои напоминания","какие напоминания","список напоминаний"].contains(n){return .listReminders}
     if n.hasPrefix("напомни ") || n.hasPrefix("напоминай "){
         if let draft=reminderDraft(raw){return .reminder(draft)}
         return .clarify("Скажи, когда напомнить: через 5 минут, завтра в 9:00 или каждый день в 9:00, и о чём.")
