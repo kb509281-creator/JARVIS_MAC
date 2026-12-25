@@ -71,7 +71,7 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool, ui_test: 
     divider=tk.Frame(root,bg=line,height=1); divider.pack(fill=tk.X,padx=24)
     tk.Label(root,text="ДИАЛОГ",fg=muted,bg=bg,font=("Arial",10,"bold")).pack(anchor="w",padx=24,pady=(14,5))
     transcript = scrolledtext.ScrolledText(root,bg=panel,fg=text,wrap=tk.WORD,font=("Arial",12),
-        relief=tk.FLAT,highlightthickness=1,highlightbackground=line,padx=16,pady=14,spacing1=2,spacing3=5,
+        relief=tk.FLAT,highlightthickness=1,highlightbackground=line,padx=16,pady=14,spacing1=2,spacing3=5,height=8,width=56,
         selectbackground="#EEEEEE",selectforeground="#151515")
     transcript.pack(fill=tk.BOTH,expand=True,padx=24,pady=(0,12))
     transcript.tag_configure("role",foreground=muted,font=("Arial",10,"bold"))

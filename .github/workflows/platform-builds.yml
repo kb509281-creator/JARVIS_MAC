@@ -22,6 +22,7 @@ jobs:
       - run: python -m unittest discover -s tests -v
         working-directory: portable
       - run: python portable/main.py --self-test
+      - run: python scripts/test-verify-release-set.py
       - name: Validate monochrome desktop on Linux
         if: runner.os == 'Linux'
         run: xvfb-run -a python portable/main.py --ui-test
