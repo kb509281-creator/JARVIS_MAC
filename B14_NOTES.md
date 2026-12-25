@@ -1,0 +1,6 @@
+# b14 candidate — work in progress
+- Includes the b13 visual model and favorite-track changes. b13 remains unpublished, as requested.
+- Added a synthetic-only classifier, trained on 1168 augmented texts for five low-impact intent families plus rejection. Weights and scripts included. The deterministic parser takes priority; a conservative gate prevents the model from authorizing actions, capturing screens, sending messages, or accessing the internet. Development tests exposed and fixed an export guard bug; fresh blind validation is still required.
+- Added explicit public reference queries: "узнай в интернете спектр света", etc. Read-only Wikipedia API, constrained query, with true page URLs and short excerpts; not a general search engine. No screenshots or conversation context go to the provider. General web search still opens browser. Sources: https://www.mediawiki.org/wiki/API:Search and https://www.mediawiki.org/wiki/API:Etiquette.
+- Added direct colloquial app verbs and screen-advice phrases. Portable LLM cannot execute inferred actions without the user repeating a concrete command; direct commands retain existing fast path.
+- Local candidate only; native build, live vision, internet runtime, voice and installed app testing still pending. No claim of full conversation learning or real end-to-end speed.

@@ -2,7 +2,7 @@ name: Jarvis platform verification
 on:
   workflow_dispatch:
   push:
-    branches: [release/1.4-b12, candidate/b13-vision]
+    branches: [release/1.4-b12, candidate/b13-vision, candidate/b14-ai]
     paths: ['Source/**','portable/**','Info.plist','.github/workflows/platform-builds.yml']
 permissions:
   contents: read
@@ -61,3 +61,4 @@ jobs:
         with:
           name: Jarvis-macOS
           path: dist/Jarvis-macOS.zip
+

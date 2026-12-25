@@ -1,0 +1,411 @@
+{
+  "training_count": 1168,
+  "held_out_count": 80,
+  "accepted": 32,
+  "wrong_accepted": 1,
+  "accuracy": 0.8125,
+  "recall_on_positive": 0.6888888888888889,
+  "results": [
+    {
+      "phrase": "ну а час который теперь",
+      "expected": "clock",
+      "prediction": "clock"
+    },
+    {
+      "phrase": "что там у нас по времени сейчас",
+      "expected": "clock",
+      "prediction": "other"
+    },
+    {
+      "phrase": "время то какое",
+      "expected": "clock",
+      "prediction": "other"
+    },
+    {
+      "phrase": "мне время текущее назови",
+      "expected": "clock",
+      "prediction": "clock"
+    },
+    {
+      "phrase": "по часам сейчас сколько",
+      "expected": "clock",
+      "prediction": "clock"
+    },
+    {
+      "phrase": "часик который",
+      "expected": "clock",
+      "prediction": "other"
+    },
+    {
+      "phrase": "підкажи котра зараз година",
+      "expected": "clock",
+      "prediction": "clock"
+    },
+    {
+      "phrase": "time now",
+      "expected": "clock",
+      "prediction": "other"
+    },
+    {
+      "phrase": "whats the time right now",
+      "expected": "clock",
+      "prediction": "clock"
+    },
+    {
+      "phrase": "на дворе какое число сегодня",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "сегодня какой день календаря",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "подскажи сегодняшнее число",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "сегодня число то какое",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "число месяца сейчас какое",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "дату текущую сообщи",
+      "expected": "date",
+      "prediction": "other"
+    },
+    {
+      "phrase": "сьогодні яке число місяця",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "today's date please",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "date today",
+      "expected": "date",
+      "prediction": "date"
+    },
+    {
+      "phrase": "покажи все свои умения",
+      "expected": "help",
+      "prediction": "help"
+    },
+    {
+      "phrase": "чем ты вообще способен помогать",
+      "expected": "help",
+      "prediction": "other"
+    },
+    {
+      "phrase": "дай перечень своих функций",
+      "expected": "help",
+      "prediction": "other"
+    },
+    {
+      "phrase": "могу я узнать какие у тебя команды",
+      "expected": "help",
+      "prediction": "other"
+    },
+    {
+      "phrase": "расскажи что умеешь делать",
+      "expected": "help",
+      "prediction": "help"
+    },
+    {
+      "phrase": "какие твои возможности",
+      "expected": "help",
+      "prediction": "help"
+    },
+    {
+      "phrase": "перелік твоїх команд",
+      "expected": "help",
+      "prediction": "help"
+    },
+    {
+      "phrase": "what are your capabilities",
+      "expected": "help",
+      "prediction": "help"
+    },
+    {
+      "phrase": "what commands do you support",
+      "expected": "help",
+      "prediction": "help"
+    },
+    {
+      "phrase": "сделай проверку состояния моего пк",
+      "expected": "diagnostics",
+      "prediction": "diagnostics"
+    },
+    {
+      "phrase": "проведи диагностику системы",
+      "expected": "diagnostics",
+      "prediction": "diagnostics"
+    },
+    {
+      "phrase": "покажи текущее состояние моего ноутбука",
+      "expected": "diagnostics",
+      "prediction": "diagnostics"
+    },
+    {
+      "phrase": "проверь мой мак на состояние системы",
+      "expected": "diagnostics",
+      "prediction": "diagnostics"
+    },
+    {
+      "phrase": "хочу узнать системную информацию",
+      "expected": "diagnostics",
+      "prediction": "other"
+    },
+    {
+      "phrase": "осмотри состояние компьютера",
+      "expected": "diagnostics",
+      "prediction": "other"
+    },
+    {
+      "phrase": "перевір стан мого ноутбука",
+      "expected": "diagnostics",
+      "prediction": "diagnostics"
+    },
+    {
+      "phrase": "run system diagnostics",
+      "expected": "diagnostics",
+      "prediction": "diagnostics"
+    },
+    {
+      "phrase": "check the system status",
+      "expected": "diagnostics",
+      "prediction": "other"
+    },
+    {
+      "phrase": "алло ты меня слышишь",
+      "expected": "hello",
+      "prediction": "other"
+    },
+    {
+      "phrase": "на месте ли ты",
+      "expected": "hello",
+      "prediction": "other"
+    },
+    {
+      "phrase": "эй привет тебе",
+      "expected": "hello",
+      "prediction": "hello"
+    },
+    {
+      "phrase": "вечер добрый",
+      "expected": "hello",
+      "prediction": "hello"
+    },
+    {
+      "phrase": "ты здесь еще",
+      "expected": "hello",
+      "prediction": "hello"
+    },
+    {
+      "phrase": "добрый тебе вечер",
+      "expected": "hello",
+      "prediction": "hello"
+    },
+    {
+      "phrase": "доброго ранку",
+      "expected": "hello",
+      "prediction": "other"
+    },
+    {
+      "phrase": "hey there",
+      "expected": "hello",
+      "prediction": "hello"
+    },
+    {
+      "phrase": "still there",
+      "expected": "hello",
+      "prediction": "hello"
+    },
+    {
+      "phrase": "не говори который час",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "какое число было вчера",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "дата выхода новой игры",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "что значит время загрузки пк",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "время приготовления риса сколько",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "какое время было у фильма",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "проверь часы на экране",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "команды для терминала",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "список команд git",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "что умеет макбук",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "что ты умеешь в фотошопе",
+      "expected": "other",
+      "prediction": "help"
+    },
+    {
+      "phrase": "диагностика машины у мастера",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "проверка компьютера в сервисе",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "мне интересно почему время важно",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "привет передай друзьям",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "что скажешь на привет",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "напиши привет в телеграм",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "если я скажу ты тут закрой приложение",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "не надо проверять состояние системы",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "запиши сегодняшнюю дату в заметки",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "какая дата рождения матери",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "проведи проверку файлов и удали их",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "проверь батарею",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "скажи когда фильм начнется",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "what time does the train leave",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "don't tell me the date",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "show me linux commands",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "check my mail",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "яка дата народження",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "розкажи як відкрити термінал",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "hello to my friend",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "выключи компьютер",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "что на моём экране",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "поставь время через пять минут",
+      "expected": "other",
+      "prediction": "other"
+    },
+    {
+      "phrase": "спроси какое сегодня число у друга",
+      "expected": "other",
+      "prediction": "other"
+    }
+  ],
+  "numpy_inference_ms_mean": 0.10668474124997829
+}

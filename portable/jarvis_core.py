@@ -13,6 +13,8 @@ import urllib.request
 import webbrowser
 from platform_adapter import open_app,close_app,canonical_app
 from portable_update import check_and_download
+from web_reference import fetch as fetch_reference
+from fast_intent import predict as fast_intent
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
@@ -28,6 +30,7 @@ HELP = """Открой браузер / Ютуб; найди в интернет
 Режим работы / отдыха / тихий режим. Запомни …; покажи заметки; напомни через 5 минут ….
 Напиши в Телеграме @username: текст; или «напиши в Телеграме», затем получатель и текст.
 Новости Украины; найди музыку для работы (каталог Apple Music); диагностика; стоп.
+Узнай в интернете ТЕМА — справка из Википедии со ссылками.
 Обычный вопрос тоже можно задать без слова «вопрос» (локальный Ollama)."""
 
 @dataclass(frozen=True)
@@ -54,7 +57,7 @@ def parse(text: str, voice: bool = False) -> Intent:
     n = normalize(raw)
     if n.startswith(('не открывай ','не закрывай ','не запускай ','не включай ','не отправляй ','как открыть ','как закрыть ','как запустить ','как включить ','как отправить ','что будет если ')):
         return Intent('chat',raw)
-    if re.match(r'^(?:посмотри|глянь|взгляни|проанализируй) (?:на )?(?:мой |это |текущий )?(?:экран|окно|снимок)\b',n) or n in ('что на экране','что ты видишь','что здесь не так'):
+    if re.match(r'^(?:посмотри|глянь|взгляни|проанализируй) (?:на )?(?:мой |это |текущий )?(?:экран|окно|снимок)\b',n) or n in ('что на экране','что ты видишь','что здесь не так','посмотри что я делаю не так','подскажи где я ошибся на экране','посмотри и подскажи что не так','проверь что я делаю на экране'):
         return Intent('screen_help',raw)
     if n in ('который час','сколько времени','сколько сейчас времени','время','скажи время'):
         return Intent('clock')
@@ -119,17 +122,21 @@ def parse(text: str, voice: bool = False) -> Intent:
         return Intent("music", query.strip(" ,.?!"))
     if n in ("музыка", "apple music"):
         return Intent("music")
+    reference=re.fullmatch(r"(?:(?:узнай|поищи информацию|найди справку) в интернете|справка из википедии)\s+(.+)",raw,re.I)
+    if reference:return Intent("reference",reference[1].strip())
     m = re.match(r"^(?:найди в интернете|загугли|найди)\s+(.+)$", raw, flags=re.I | re.S)
     if m:
         return Intent("search", m[1].strip())
     if re.match(r"^(?:закрой|закрыть|переключись на|перейди на|открой|открыть)\b", n) and ("вкладк" in n or "таб " in n):
         return Intent("tab", n)
-    m = re.fullmatch(r"(?:закрой|закроешь|выключи|заверши работу|выйди из|закрыть|закрий|close|quit)\b\s*(.*)", n)
+    m = re.fullmatch(r"(?:закрой ка|мне бы закрыть|мне нужно закрыть|закрий додаток|заверши застосунок|закрой|закроешь|выруби|выключи|заверши работу|выйди из|закрыть|закрий|close|quit)\b\s*(.*)", n)
     if m:
-        return Intent("close", m[1].removeprefix("программу ").removeprefix("приложение ").removeprefix("мне "))
-    m = re.fullmatch(r"(?:открой|откроешь|запусти|запустишь|открыть|запустить|відкрий|open|launch)\b\s*(.*)", n)
+        return Intent("close", m[1].removeprefix("программу ").removeprefix("приложение ").removeprefix("мне ").removeprefix("додаток ").removeprefix("застосунок "))
+    m = re.fullmatch(r"(?:открой ка|запусти ка|мне бы открыть|мне нужно открыть|запусти застосунок|зайди в|перейди в|вернись в|переключись на|открой|откроешь|запусти|запустишь|открыть|запустить|відкрий|open|launch)\b\s*(.*)", n)
     if m:
-        return Intent("open", m[1].removeprefix("мне ").removeprefix("программу ").removeprefix("приложение "))
+        return Intent("open", m[1].removeprefix("мне ").removeprefix("программу ").removeprefix("приложение ").removeprefix("додаток ").removeprefix("застосунок "))
+    predicted=fast_intent(raw)
+    if predicted:return Intent(predicted)
     return Intent("chat", raw)
 
 def home_data() -> Path:
@@ -465,6 +472,7 @@ class Jarvis:
             if not self.state.search_folder:return "Выбери папку поиска в интерфейсе или скажи «папка поиска ПУТЬ»."
             hits=file_names(Path(self.state.search_folder),v)
             return "\n".join(hits) if hits else "Не нашёл совпадений по именам и датам файлов."
+        if k == "reference":return fetch_reference(v,cancel)
         if k == "search":
             return self._open(url_search("https://www.google.com/search", "q", v))
         if k == "music":
@@ -519,7 +527,9 @@ class Jarvis:
             resolved=parse(response)
             allowed={"open","close","tab","mode","news","diagnostics","music","favorites","note","reminder","search","telegram","whatsapp","discord","notes","reminders","file_search","favorite_track","clock","date","screen_help"}
             original=normalize(v)
-            if resolved.kind in allowed and not original.startswith(("не ","как ","почему ","что будет если","что произойдет если")):
+            if resolved.kind in {"clock","date","diagnostics"} and not original.startswith(("не ","как ","почему ","что будет если","что произойдет если")):
                 return self.handle(response,cancel)
+            if resolved.kind in allowed and not original.startswith(("не ","как ","почему ","что будет если","что произойдет если")):
+                return "Правильно понял: «"+response+"»? Если да, скажи эту команду."
             return "Уточни, пожалуйста, что именно нужно сделать."
         return response

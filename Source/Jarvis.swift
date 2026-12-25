@@ -13,7 +13,7 @@ var links:[String:String] {
 let apps = ["спотифай":"com.spotify.client","споти фай":"com.spotify.client","spotify":"com.spotify.client","хром":"com.google.Chrome","гугл хром":"com.google.Chrome","телега":"ru.keepcoder.Telegram","слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
 let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
 enum Action:Equatable {
- case favoriteMusic(Bool),musicTrack(String),favoriteTrack(String),openBrowserQuery(String),whatsappMessage(String,String),musicLibrary(String),rewriteSelection(String),todayNews,beginMessage(MessengerKind,String),openBrowserTab(String),closeBrowserTab(String),relaxMode,workMode,quietMode,diagnose,note(String),listNotes,reminder(ReminderDraft),listReminders,fileSearch(String),research(String),editSelection(String),polishSelection,musicSearch(String), currentApp, runningApps, screenHelp(String), discordMessage(String,String), messageHelp, calendar(CalendarDraft), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+ case favoriteMusic(Bool),musicTrack(String),favoriteTrack(String),openBrowserQuery(String),whatsappMessage(String,String),musicLibrary(String),rewriteSelection(String),todayNews,beginMessage(MessengerKind,String),openBrowserTab(String),closeBrowserTab(String),relaxMode,workMode,quietMode,diagnose,note(String),listNotes,reminder(ReminderDraft),listReminders,fileSearch(String),research(String),publicReference(String),editSelection(String),polishSelection,musicSearch(String), currentApp, runningApps, screenHelp(String), discordMessage(String,String), messageHelp, calendar(CalendarDraft), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, capabilities, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
 }
 func commandBody(_ input:String, voice:Bool)->String? {
  let words=normalized(input).split(separator:" ").map(String.init)
@@ -40,6 +40,7 @@ func parse(_ input:String, voice:Bool)->Action {
  if applicationCommand(s,closing:true) != nil || applicationCommand(s,closing:false) != nil{return .question(s)}
  break
  }
+ if let topic=publicReferenceIntent(s){return .publicReference(topic)}
  if let action=newsIntent(s){return action}
  if let action=browserIntent(s,raw:input){return action}
  if let action=productivityIntent(s,input){return action}
@@ -80,10 +81,20 @@ func parse(_ input:String, voice:Bool)->Action {
  }
  if let a=applicationCommand(s,closing:false){return a}
  for p in ["найди в интернете ","найди ","загугли "] where s.hasPrefix(p){return .search(String(s.dropFirst(p.count)))}
+ if input.rangeOfCharacter(from:CharacterSet(charactersIn:"\"“”«»\n\r"))==nil,let predicted=fastIntent(s){
+  switch predicted {case "clock":return .clock;case "date":return .date;case "hello":return .hello;case "diagnostics":return .diagnose;case "help":return .capabilities;default:break}
+ }
  if ["покажи ","перейди ","сверни ","разверни ","сделай "].contains(where:s.hasPrefix){return .unrecognized(s)}
  return .question(s)
 }
 func testParser(){
+ testPublicReference()
+ precondition(fastIntent("проведи диагностику системы")=="diagnostics")
+ precondition(fastIntent("что ты умеешь в фотошопе")==nil)
+ precondition(fastIntent("текущую дату запомни")==nil)
+ precondition(parse("Джарвис зайди в Telegram",voice:true) == .open("telegram"))
+ precondition(parse("Джарвис мне бы закрыть Firefox",voice:true) == .close("firefox"))
+ precondition(parse("Джарвис узнай в интернете спектр света",voice:true) == .publicReference("спектр света"))
  let tests:[(String,Action)]=[("Джарвис таймер на пять минут",.timer(300)),("Джарвис таймер на 20 секунд",.timer(20)),("Джарвис отмени таймер",.cancelTimer),("Джарвис открой ChatGPT",.open("chatgpt")),("Джарвис таймер на 99 часов",.unknown),("Привет, Джарвис!",.hello),("Джарвис, открой Сафари!",.open("сафари")),("Джарвис громкость 40%",.volume(40)),("Джарвис, громкость на пятьдесят",.volume(50)),("Джарвис открой терминал",.open("терминал")),("Джарвис, закрой Спотифай",.close("спотифай")),("Джарвис, открой Spotify",.open("spotify")),("Джарвис, какая сегодня погода?",.weather("какая сегодня погода")),("Джарвис, почему небо голубое?",.question("почему небо голубое")),("Джарвис, открой фильм Дюна на Киного",.film("дюна","киного")),("Джарвис напиши в Телеграме @test_user Привет!",.message("test_user","Привет!")),("закрой Spotify",.ignore),("Джарвис что на рынке",.market("что на рынке")),("включи звук",.ignore),("Джарвис выключи звук",.mute(true)),("Джарвис тише",.step(-10)),("Джарвис стоп",.stop),("Jarvis вопрос как дела",.question("как дела")),("Джарвис найди в интернете тест",.research("тест")),("не слушай джарвис открой стим",.ignore),("Джарвис громкость 130",.unknown),("Джарвис заряд",.battery)]
  let appTests:[(String,Action)]=[
  ("Джарвис, закрой программу",.close(currentApplicationTarget)),
@@ -391,6 +402,7 @@ func readTool(_ path:String,_ args:[String])->String {
  case .listReminders:return await showReminders()
  case .fileSearch(let q):return await searchFiles(q)
  case .research(let q):return await researchBrowser(q,requestID:active)
+ case .publicReference(let q):return await getPublicReference(q)
  case .editSelection(let replacement):return await editSelection(replacement,target:activeRegularApp(),requestID:active)
  case .polishSelection:return await editSelection(nil,target:activeRegularApp(),requestID:active)
  case .rewriteSelection(let style):return await editSelection(nil,target:activeRegularApp(),requestID:active,style:style)
@@ -417,6 +429,7 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  return "Таймер запущен."
  case .hello:return "На связи."
+ case .capabilities:return "Могу управлять приложениями, вкладками, музыкой из твоей медиатеки, звуком, таймером, напоминаниями и заметками; готовить черновики сообщений, искать публичные сведения, объяснять активное окно по твоему запросу и общаться через локальный ИИ."
  case .stop:followUntil = .distantPast;dialogueUntil = .distantPast;listening=false;return "Микрофон выключен."
  case .clock,.date:
  let f=DateFormatter();f.locale=Locale(identifier:"ru_RU");f.dateFormat=a == .clock ? "HH:mm" : "EEEE, d MMMM";return f.string(from:Date())

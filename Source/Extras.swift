@@ -27,8 +27,8 @@ let currentApplicationTarget = "@frontmost"
 func applicationCommand(_ phrase:String,closing:Bool)->Action? {
  let verbs = closing ? [
  "заверши работу","завершить работу","выйди из","выйти из","закрой","закрыть",
- "выключи","выключить","заверши","завершить","останови приложение","quit","close"
- ] : ["открой","открыть","запусти","запустить","включи","включить","open","launch"]
+ "выключи","выключить","заверши","завершить","останови приложение","закроешь","закрой ка","выруби","закрий","закрий додаток","заверши застосунок","мне бы закрыть","мне нужно закрыть","quit","close"
+ ] : ["открой","открыть","запусти","запустить","включи","включить","откроешь","запустишь","открой ка","запусти ка","зайди в","мне бы открыть","мне нужно открыть","відкрий","запусти застосунок","open","launch"]
  guard let verb=verbs.first(where:{phrase==$0 || phrase.hasPrefix($0+" ")}) else{return nil}
  var target=String(phrase.dropFirst(verb.count)).trimmingCharacters(in:.whitespaces)
  // Natural Russian voice filler before the app name.
@@ -50,7 +50,7 @@ func applicationCommand(_ phrase:String,closing:Bool)->Action? {
  if closing && ["ее","его","это","текущее","текущую"].contains(target){
  return .clarify("Назови программу, которую нужно закрыть, или скажи «закрой текущую программу».")
  }
- for prefix in ["приложение ","приложения ","программу ","программы ","программа ","app ","application "] where target.hasPrefix(prefix) {
+ for prefix in ["приложение ","приложения ","программу ","программы ","программа ","застосунок ","додаток ","app ","application "] where target.hasPrefix(prefix) {
  target=String(target.dropFirst(prefix.count))
  break
  }
@@ -226,3 +226,4 @@ func quotes() async ->String {
  }catch{}
  return "Свежие котировки CoinGecko недоступны."
 }
+

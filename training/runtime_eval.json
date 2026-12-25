@@ -1,0 +1,608 @@
+{
+  "count": 100,
+  "accepted": 37,
+  "wrong": 0,
+  "median_ms": 0.0911545,
+  "results": [
+    {
+      "phrase": "так сколько сейчас у нас времени",
+      "expected": "clock",
+      "fast": "clock",
+      "parser": "clock"
+    },
+    {
+      "phrase": "сейчас скажи мне время",
+      "expected": "clock",
+      "fast": "clock",
+      "parser": "clock"
+    },
+    {
+      "phrase": "какой час теперь по часам",
+      "expected": "clock",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "пожалуйста время сейчас назови",
+      "expected": "clock",
+      "fast": "clock",
+      "parser": "clock"
+    },
+    {
+      "phrase": "скільки зараз на годиннику часу",
+      "expected": "clock",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "tell me current time",
+      "expected": "clock",
+      "fast": "clock",
+      "parser": "clock"
+    },
+    {
+      "phrase": "which hour is it now",
+      "expected": "clock",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "можно текущее время",
+      "expected": "clock",
+      "fast": "clock",
+      "parser": "clock"
+    },
+    {
+      "phrase": "сколько на часах сейчас",
+      "expected": "clock",
+      "fast": "clock",
+      "parser": "clock"
+    },
+    {
+      "phrase": "время которое сейчас у нас",
+      "expected": "clock",
+      "fast": "clock",
+      "parser": "clock"
+    },
+    {
+      "phrase": "скажи мне какое число сегодня",
+      "expected": "date",
+      "fast": "date",
+      "parser": "date"
+    },
+    {
+      "phrase": "подскажи какая нынче дата",
+      "expected": "date",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "какое именно сегодня число",
+      "expected": "date",
+      "fast": "date",
+      "parser": "date"
+    },
+    {
+      "phrase": "число сегодняшнее",
+      "expected": "date",
+      "fast": "date",
+      "parser": "date"
+    },
+    {
+      "phrase": "текущая дата какая",
+      "expected": "date",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "яке число нині сьогодні",
+      "expected": "date",
+      "fast": "date",
+      "parser": "date"
+    },
+    {
+      "phrase": "скажи сегодняшнюю дату мне",
+      "expected": "date",
+      "fast": "date",
+      "parser": "date"
+    },
+    {
+      "phrase": "какого числа сегодня",
+      "expected": "date",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "what is the date today",
+      "expected": "date",
+      "fast": "date",
+      "parser": "date"
+    },
+    {
+      "phrase": "please tell me the current date",
+      "expected": "date",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "ты на связи еще",
+      "expected": "hello",
+      "fast": "hello",
+      "parser": "hello"
+    },
+    {
+      "phrase": "привет мой помощник",
+      "expected": "hello",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "алло ты тут сейчас",
+      "expected": "hello",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "доброе утречко",
+      "expected": "hello",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "здравствуй джарвис",
+      "expected": "hello",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "ты меня слышишь сейчас",
+      "expected": "hello",
+      "fast": "hello",
+      "parser": "hello"
+    },
+    {
+      "phrase": "эй ты здесь",
+      "expected": "hello",
+      "fast": "hello",
+      "parser": "hello"
+    },
+    {
+      "phrase": "hello my assistant",
+      "expected": "hello",
+      "fast": "hello",
+      "parser": "hello"
+    },
+    {
+      "phrase": "hi are you there",
+      "expected": "hello",
+      "fast": "hello",
+      "parser": "hello"
+    },
+    {
+      "phrase": "ти мене чуєш привіт",
+      "expected": "hello",
+      "fast": "hello",
+      "parser": "hello"
+    },
+    {
+      "phrase": "что же ты умеешь вообще",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "подскажи свои возможности",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "какие же у тебя команды есть",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "покажи мне твои функции",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "расскажи свои возможности",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "у тебя какие команды",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "я хочу знать твои умения",
+      "expected": "help",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "which commands can you do",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "list all your capabilities",
+      "expected": "help",
+      "fast": "help",
+      "parser": "help"
+    },
+    {
+      "phrase": "що саме ти вмієш",
+      "expected": "help",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "проверь состояние моего компьютера",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "проведи системную диагностику",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "можешь проверь систему",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "сделай диагностику моего мака",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "проверку состояния ноутбука сделай",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "покажи состояние моего компьютера",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "систему на ноутбуке проверь",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "system health check please",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "computer diagnostics please",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "перевір стан системи",
+      "expected": "diagnostics",
+      "fast": "diagnostics",
+      "parser": "diagnostics"
+    },
+    {
+      "phrase": "ты умеешь писать стихи",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "ты умеешь в экселе работать",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "какие команды в терминале",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "команды для гитхаба",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "время до обеда сколько",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "подскажи как узнать время",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "сегодняшнюю дату запомни",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "какое число было прошлой недели",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "что такое время в философии",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "разбуди меня через час",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "не называй текущее время",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "не проверяй компьютер",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "сколько часов длится поездка",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "дата следующего обновления",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "сколько сейчас стоит ноутбук",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "привет скажи моей маме",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "привет я хочу закрыть браузер",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "ты тут закрой приложение",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "цитата \"какая дата\"",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "«который час» значит что",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "выполни команды из документа",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "проверь состояние зарядки на телефоне",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "что ты можешь рассказать про музыку",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "какое сейчас время в киеве и токио",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "покажи дату релиза приложения",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "какой день рождения у тебя",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "какого числа открывается театр",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "список команд для плагина",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "quote what time is it",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "what is the date of the exam",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "when does the movie start",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "please send hello to a friend",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "dont tell me the date",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "diagnostics for my car",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "check your email",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "скажи слово приветик",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "не відкривай програму",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "яка дата випуску гри",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "підкажи як відкрити браузер",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "перевір електронну пошту",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "what commands are in the terminal",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "время автобуса на завтра",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "помоги мне с домашкой",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "what is time dilation",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "что делать если нет времени",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "ты здесь мне нужно отправить письмо",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "диагностика автомобиля",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "покажи список своих заметок",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "tell me about computer diagnostics",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    },
+    {
+      "phrase": "what day does school start",
+      "expected": "other",
+      "fast": null,
+      "parser": "chat"
+    }
+  ]
+}
