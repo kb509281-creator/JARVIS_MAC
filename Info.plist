@@ -15,7 +15,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.4</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>JarvisUpdatePublicKey</key>
 	<string>Wu1mrSo+QXcFFbvvS0nN5eJtkmHWxMQy86++quBUyo0=</string>
 	<key>LSMinimumSystemVersion</key>
@@ -35,5 +35,7 @@
 	<string>local</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>Jarvis добавляет события только после твоего подтверждения, без чтения календаря.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Jarvis запускает только выбранный тобой плейлист из медиатеки Music по команде отдыха.</string>
 </dict>
 </plist>

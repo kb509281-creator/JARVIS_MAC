@@ -94,7 +94,7 @@ struct UpdateOffer {
             throw ReleaseError.invalid("Для обновления помести приложение Jarvis.app в папку «Программы».")
         }
         let stage=destination.deletingLastPathComponent().appendingPathComponent(".Jarvis-stage-"+UUID().uuidString,isDirectory:true)
-        let backupRoot=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/JarvisBackups",isDirectory:true)
+        let backupRoot=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/JarvisBackups.noindex",isDirectory:true)
         let backup=backupRoot.appendingPathComponent("previous-"+UUID().uuidString,isDirectory:true)
         try fm.createDirectory(at:stage,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
         let app=stage.appendingPathComponent("Jarvis.app",isDirectory:true)

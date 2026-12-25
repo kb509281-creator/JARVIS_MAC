@@ -31,7 +31,7 @@ test -s "$app/Contents/Resources/Jarvis.icns"
 /usr/bin/codesign --verify --strict "$app"
 "$app/Contents/MacOS/Jarvis" --test
 if [[ -e "$dest" ]]; then
- backupRoot="$HOME/Library/Application Support/JarvisBackups"
+ backupRoot="$HOME/Library/Application Support/JarvisBackups.noindex"
  mkdir -p "$backupRoot"
  [[ ! -L "$backupRoot" ]] || exit 1
  backup=$(mktemp -d "$backupRoot/previous.XXXXXXXX")

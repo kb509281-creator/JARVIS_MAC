@@ -16,14 +16,15 @@ func contextIntent(_ phrase:String)->Action? {
     for p in ["посмотри на экран","посмотри мой экран","посмотри на мое окно","посмотри активное окно","что на экране","что ты видишь","помоги с экраном","глянь на экран","что здесь не так","подскажи что на экране","посмотри под курсором","посмотри куда я указываю","помоги здесь","помоги под курсором"] where n==p || n.hasPrefix(p+" ") {
         return .screenHelp(String(n.dropFirst(p.count)).trimmingCharacters(in:.whitespaces))
     }
-    let verbs=["открой ","найди ","поищи ","включи ","запусти "]
-    let music=["apple music","эпл мьюзик","эпл мюзик","епл мьюзик","епл мюзик","апл мьюзик","апл мюзик","apple музыке","в apple music","в эпл мьюзик","в эпл мюзик","в епл мьюзик","в епл мюзик"]
+    let verbs=["открой ","открои ","найди ","поищи ","включи ","запусти ","покажи ","вруби ","откроешь "]
+    let music=["apple music","applemusic","apple мюзик","apple мьюзик","эпл music","эплмузик","эплмюзик","эпл музык","эпл музыка","эпл мьюзик","эпл мюзик","епл мьюзик","епл мюзик","апл мьюзик","апл мюзик","apple музыке","в apple music","в эпл мьюзик","в эпл мюзик","в епл мьюзик","в епл мюзик"]
     if let v=verbs.first(where:n.hasPrefix) {
         let body=String(n.dropFirst(v.count))
         for name in music.sorted(by:{$0.count>$1.count}) {
             if body==name{return .open("музыку")}
             var term:String?
             if body.hasPrefix(name+" "){term=String(body.dropFirst(name.count+1))}
+            else if body.hasPrefix("мне "+name+" "){term=String(body.dropFirst("мне ".count+name.count+1))}
             else if body.hasSuffix(" "+name){term=String(body.dropLast(name.count+1))}
             if var q=term {
                 for p in ["найди ","поищи ","песни ","музыку ","трек ","плейлист "] where q.hasPrefix(p){q=String(q.dropFirst(p.count))}
@@ -88,7 +89,7 @@ func privateWindow(_ bundle:String)->Bool {
     let id=bundle.lowercased()
     return ["telegram","discord","whatsapp","messages","ichat","mail","photos","password","keychain","1password","bitwarden","signal","bank","wallet"].contains{ id.contains($0) }
 }
-@MainActor func captureActiveWindow(_ app:NSRunningApplication?,requestPermission:Bool) async throws ->WindowContext {
+@MainActor func captureActiveWindow(_ app:NSRunningApplication?,requestPermission:Bool,searchQuery:String?=nil) async throws ->WindowContext {
     guard let app=app,!app.isTerminated,let id=app.bundleIdentifier else{throw WindowFault.noApp}
     guard !privateWindow(id) else{throw WindowFault.privateApp}
     guard CGPreflightScreenCaptureAccess() else{
@@ -96,7 +97,11 @@ func privateWindow(_ bundle:String)->Bool {
         throw WindowFault.permission
     }
     let available=try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
-    let choices=available.windows.filter{$0.owningApplication?.processID==app.processIdentifier && $0.isOnScreen && $0.windowLayer==0 && $0.frame.width>150 && $0.frame.height>120}
+    let choices=available.windows.filter{window in
+        guard window.owningApplication?.processID==app.processIdentifier && window.isOnScreen && window.windowLayer==0 && window.frame.width>150 && window.frame.height>120 else{return false}
+        if let q=searchQuery{return matchingSearchTitle(window.title ?? "",query:q)}
+        return true
+    }
     let pointer=CGEvent(source:nil)?.location
     guard let w=pointer.flatMap({p in choices.first(where:{$0.frame.contains(p)})}) ?? choices.first else{throw WindowFault.noWindow}
     let position=pointer.flatMap{normalizedWindowPoint($0,frame:w.frame)}

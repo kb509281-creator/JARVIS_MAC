@@ -68,18 +68,18 @@ func applicationCommand(_ phrase:String,closing:Bool)->Action? {
 func appBundleIDs(_ name:String)->[String] {
  let n=normalized(name)
  switch n {
- case "telegram","телеграм","телеграмм","телеграма","телеграмма","телеграме","телега","телегу","телеги":
+ case "telegram","телеграм","телеграмм","телеграма","телеграмма","телеграме","телега","телегу","телеги","тележка","тележку","телеграмчик","telegramm":
  return ["ru.keepcoder.Telegram","org.telegram.desktop"]
  case "telegram desktop","телеграм десктоп":return ["org.telegram.desktop"]
  case "telegram mac","телеграм мак":return ["ru.keepcoder.Telegram"]
- case "chatgpt","чат gpt","чат джипити","чат джи пи ти","чат гпт","чат джи пи ти мак","чат джипити мак":
+ case "chatgpt","чат gpt","чат джипити","чат джи пи ти","чат гпт","джипити","джипити чат","чат джэпити","чат жпт","gpt","чат джи пи ти мак","чат джипити мак":
  return ["com.openai.chat","com.openai.codex"]
  case "codex","кодекс":return ["com.openai.codex"]
  case "google chrome","chrome","хром","хрома","гугл хром","гугл хрома":return ["com.google.Chrome"]
- case "сафари","safari":return ["com.apple.Safari"]
+ case "сафари","сафарик","браузер","safari":return ["com.apple.Safari"]
  case "спотифая","спотифай","споти фай","spotify":return ["com.spotify.client"]
  case "стима","стим","steam":return ["com.valvesoftware.steam"]
- case "дискорда","дискорд","discord":return ["com.hnc.Discord"]
+ case "дискорда","дискорд","дискордик","discord":return ["com.hnc.Discord"]
  case "вс код","vs code","vscode","visual studio code","код","кода":return ["com.microsoft.VSCode"]
  case "терминал","терминала","терминал мак","terminal":return ["com.apple.Terminal"]
  case "файндер","файндера","finder":return ["com.apple.finder"]
