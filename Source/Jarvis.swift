@@ -605,7 +605,7 @@ func readTool(_ path:String,_ args:[String])->String {
  var r=URLRequest(url:URL(string:c.base+"/api/chat")!,timeoutInterval:100)
  r.httpMethod="POST";r.setValue("application/json",forHTTPHeaderField:"Content-Type")
  let user=["role":"user","content":String(q.prefix(4400))]
- let instruction=DialoguePlan.prompt+(explicitInformationQuestion(q) ? "\nПоследний запрос — информационный или запрет. Верни kind=reply и объясни, не выполняй действие." : "")
+ let instruction=DialoguePlan.prompt+(modelMustReply(q) ? "\nПоследний запрос — информационный или запрет. Верни kind=reply и объясни, не выполняй действие." : "")
  let msgs=[["role":"system","content":instruction]]+memory.suffix(6)+[user]
  do{
  r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"format":DialoguePlan.schema,"messages":msgs,"options":["num_predict":fast ? 250 : 480,"temperature":0.0,"seed":42,"num_ctx":4096]])
@@ -619,7 +619,7 @@ func readTool(_ path:String,_ args:[String])->String {
   result=conciseAnswer(String(plan.answer.prefix(fast ? 900 : 1800)),q)
   if result.isEmpty{result="Уточни, пожалуйста, что ты имеешь в виду."}
  }else if let a=plan.action(){
-  if explicitInformationQuestion(q){if case .close = a{result="Активную программу можно закрыть сочетанием Command Q. Если нужно закрыть конкретную, назови её."}else{result="Я не буду выполнять действие без прямой просьбы. Могу объяснить, как сделать это вручную."}}
+  if modelMustReply(q){if case .close = a{result="Активную программу можно закрыть сочетанием Command Q. Если нужно закрыть конкретную, назови её."}else{result="Я не буду выполнять действие без прямой просьбы. Могу объяснить, как сделать это вручную."}}
   else if !readOnlyIntent(a) {
    // Direct deterministic phrases still execute immediately. A model-proposed action is not permission.
    // Preserve the model's canonical interpretation, but let the user issue that concrete command.

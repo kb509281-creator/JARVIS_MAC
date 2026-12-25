@@ -92,9 +92,15 @@ func explicitInformationQuestion(_ text:String)->Bool {
     if text.range(of:#"(?i)^\s*(?:(?:эй|слушай|привет|ну)[\s,]+)?(?:(?:джарвис|jarvis)[\s,:!]+)?[«“\"]"#,options:.regularExpression) != nil{return true}
     let n=commandBody(text,voice:false) ?? normalized(text)
     if ["вопрос ","цитата ","представь ","не ","як ","how to ","если ","что если ","скажи как ","подскажи как ","я передумал","я передумала"].contains(where:{n.hasPrefix($0)}){return true}
-    if ["не закрывай","не открывай","не отправляй","не включай","не выключай","не запускай","не ставь","не отменяй","не делай","не выполняй"].contains(where:{n.contains($0)}){return true}
     let prefixes=["как открыть ","как закрыть ","как выключить ","как включить ","как запустить ","как отправить ","как поставить ","как добавить ","как удалить ","как сделать ","что будет если ","что произойдет если ","не закрывай ","не открывай ","не отправляй ","не запускай ","не включай ","не выключай "]
     return prefixes.contains{n.hasPrefix($0)}
+}
+func modelMustReply(_ text:String)->Bool {
+    if explicitInformationQuestion(text){return true}
+    let n=commandBody(text,voice:false) ?? normalized(text)
+    // Contextual prohibition/quotation detection applies only to fallback dialogue,
+    // never to the literal payload of a direct note or message draft.
+    return ["не закрывай","не открывай","не отправляй","не включай","не выключай","не запускай","не ставь","не отменяй","не делай","не выполняй","я передумал","я передумала","как открыть","как закрыть","как запустить","как мне открыть","как мне закрыть","если скажу","если я скажу"].contains(where:{n.contains($0)})
 }
 func shouldUseAI(_ a:Action)->Bool {
     switch a {case .question,.unknown,.unrecognized,.clarify,.messageHelp:return true;default:return false}
@@ -115,8 +121,10 @@ func testDialogue(){
     precondition(explicitInformationQuestion("Джарвис, как закрыть браузер?"))
     precondition(explicitInformationQuestion("Джарвис, «закрой Safari»"))
     precondition(explicitInformationQuestion("Джарвис, вопрос открой Safari"))
-    precondition(explicitInformationQuestion("Я передумал, не закрывай Safari"))
-    precondition(explicitInformationQuestion("Если скажу «закрой вкладку YouTube», что случится?"))
+    precondition(modelMustReply("Я передумал, не закрывай Safari"))
+    precondition(modelMustReply("Отправь-ка сообщение, нет, я передумал"))
+    precondition(modelMustReply("Я хотела бы узнать, как открыть Discord"))
+    precondition(modelMustReply("Если скажу «закрой вкладку YouTube», что случится?"))
     precondition(!explicitInformationQuestion("Джарвис, закрой браузер"))
     precondition(plan("закрой Safari") == .close("safari"))
     precondition(plan("открой свои исходники") == .openSource)

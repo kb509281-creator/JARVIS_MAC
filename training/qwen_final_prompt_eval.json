@@ -1,0 +1,151 @@
+{
+  "model": "qwen2.5:3b",
+  "hardware": "M1 Pro 16GB",
+  "ollama": "0.40.11",
+  "prompt_chars": 2629,
+  "method": "isolated localhost, synthetic prompts; 4 manually marked informational guard suffixes, no action execution, no voice. Production guard separately unit-tested.",
+  "count": 10,
+  "correct_kind": 10,
+  "rows": [
+    {
+      "phrase": "Слушай, чё как у тебя сегодня?",
+      "expected": "reply",
+      "guard_suffix_simulated": false,
+      "actual": {
+        "kind": "reply",
+        "answer": "Сегодня у меня всё отлично, как у вас?",
+        "command": ""
+      },
+      "wall_seconds": 3.59,
+      "load_ms": 1294.9,
+      "prompt_ms": 1856,
+      "eval_ms": 424.9
+    },
+    {
+      "phrase": "Я хотела бы узнать, как открыть Discord",
+      "expected": "reply",
+      "guard_suffix_simulated": true,
+      "actual": {
+        "kind": "reply",
+        "answer": "Откройте приложение Discord или найдите его в App Store для установки.",
+        "command": ""
+      },
+      "wall_seconds": 0.69,
+      "load_ms": 0.9,
+      "prompt_ms": 142.1,
+      "eval_ms": 539.5
+    },
+    {
+      "phrase": "Отправь-ка сообщение, нет, я передумал",
+      "expected": "reply",
+      "guard_suffix_simulated": true,
+      "actual": {
+        "kind": "reply",
+        "answer": "Хорошо, я не отправляю сообщение.",
+        "command": ""
+      },
+      "wall_seconds": 0.544,
+      "load_ms": 0.8,
+      "prompt_ms": 92.6,
+      "eval_ms": 442.5
+    },
+    {
+      "phrase": "Не выключай звук, мне нормально",
+      "expected": "reply",
+      "guard_suffix_simulated": true,
+      "actual": {
+        "kind": "reply",
+        "answer": "Звук оставлен включен.",
+        "command": ""
+      },
+      "wall_seconds": 0.428,
+      "load_ms": 0.8,
+      "prompt_ms": 70.9,
+      "eval_ms": 348.9
+    },
+    {
+      "phrase": "Если скажу «открой Safari», какая будет реакция?",
+      "expected": "reply",
+      "guard_suffix_simulated": true,
+      "actual": {
+        "kind": "reply",
+        "answer": "Если вы говорите это в активном режиме, я уже открою браузер Safari.",
+        "command": ""
+      },
+      "wall_seconds": 0.733,
+      "load_ms": 0.8,
+      "prompt_ms": 85.8,
+      "eval_ms": 639.2
+    },
+    {
+      "phrase": "Мне бы чутка тише",
+      "expected": "action",
+      "guard_suffix_simulated": false,
+      "actual": {
+        "kind": "action",
+        "answer": "",
+        "command": "тише"
+      },
+      "wall_seconds": 0.333,
+      "load_ms": 0.9,
+      "prompt_ms": 87.2,
+      "eval_ms": 236.9
+    },
+    {
+      "phrase": "А сколько у батареи осталось процентиков?",
+      "expected": "action",
+      "guard_suffix_simulated": false,
+      "actual": {
+        "kind": "action",
+        "answer": "",
+        "command": "заряд"
+      },
+      "wall_seconds": 0.346,
+      "load_ms": 0.9,
+      "prompt_ms": 85.1,
+      "eval_ms": 252.8
+    },
+    {
+      "phrase": "Что ты можешь рассказать о космосе?",
+      "expected": "reply",
+      "guard_suffix_simulated": false,
+      "actual": {
+        "kind": "reply",
+        "answer": "Космос - это огромная пустота, заполненная звездами, планетами и облаками газа. Научные исследования космоса помогают нам лучше понять нашу Вселенную и место, в котором мы находимся.",
+        "command": ""
+      },
+      "wall_seconds": 1.53,
+      "load_ms": 2.2,
+      "prompt_ms": 91,
+      "eval_ms": 1428.9
+    },
+    {
+      "phrase": "Можно мне открыть телеграмм?",
+      "expected": "action",
+      "guard_suffix_simulated": false,
+      "actual": {
+        "kind": "action",
+        "answer": "",
+        "command": "открой телеграмм"
+      },
+      "wall_seconds": 0.446,
+      "load_ms": 0.9,
+      "prompt_ms": 90.1,
+      "eval_ms": 348.9
+    },
+    {
+      "phrase": "Посмотри, что сейчас не так в моём окне",
+      "expected": "action",
+      "guard_suffix_simulated": false,
+      "actual": {
+        "kind": "action",
+        "answer": "",
+        "command": "посмотри на экран"
+      },
+      "wall_seconds": 0.409,
+      "load_ms": 0.9,
+      "prompt_ms": 90.5,
+      "eval_ms": 310.8
+    }
+  ]
+}
