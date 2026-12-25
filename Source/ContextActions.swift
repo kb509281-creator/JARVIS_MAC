@@ -13,7 +13,7 @@ func contextIntent(_ phrase:String)->Action? {
     if ["чуть погромче","чутка погромче","мне бы погромче","сделай погромче","прибавь звук","прибавь громкость","погромче"].contains(n){return .step(10)}
     if ["какое приложение открыто","в каком я приложении","какая программа открыта","где я сейчас","что у меня открыто","какое приложение сейчас активно"].contains(n){return .currentApp}
     if ["какие приложения открыты","какие программы запущены","список открытых приложений"].contains(n){return .runningApps}
-    for p in ["посмотри на экран","посмотри мой экран","посмотри на мое окно","посмотри активное окно","что на экране","что ты видишь","помоги с экраном","глянь на экран","что здесь не так","подскажи что на экране"] where n==p || n.hasPrefix(p+" ") {
+    for p in ["посмотри на экран","посмотри мой экран","посмотри на мое окно","посмотри активное окно","что на экране","что ты видишь","помоги с экраном","глянь на экран","что здесь не так","подскажи что на экране","посмотри под курсором","посмотри куда я указываю","помоги здесь","помоги под курсором"] where n==p || n.hasPrefix(p+" ") {
         return .screenHelp(String(n.dropFirst(p.count)).trimmingCharacters(in:.whitespaces))
     }
     let verbs=["открой ","найди ","поищи ","включи ","запусти "]
@@ -68,6 +68,7 @@ func appleMusicSearchURL(_ query:String,region:String="pl")->URL? {
 struct WindowContext {
     let app:String
     let text:String
+    let nearPointer:String
     let capturedAt:Date
     var fresh:Bool{Date().timeIntervalSince(capturedAt)<45}
 }
@@ -96,15 +97,17 @@ func privateWindow(_ bundle:String)->Bool {
     }
     let available=try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
     let choices=available.windows.filter{$0.owningApplication?.processID==app.processIdentifier && $0.isOnScreen && $0.windowLayer==0 && $0.frame.width>150 && $0.frame.height>120}
-    guard let w=choices.first else{throw WindowFault.noWindow}
+    let pointer=CGEvent(source:nil)?.location
+    guard let w=pointer.flatMap({p in choices.first(where:{$0.frame.contains(p)})}) ?? choices.first else{throw WindowFault.noWindow}
+    let position=pointer.flatMap{normalizedWindowPoint($0,frame:w.frame)}
     let cfg=SCStreamConfiguration()
     let scale=min(2.0,2400.0/max(w.frame.width,w.frame.height))
     cfg.width=max(1,Int(w.frame.width*scale));cfg.height=max(1,Int(w.frame.height*scale));cfg.showsCursor=false
     let filter=SCContentFilter(desktopIndependentWindow:w)
     let img=try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:cfg)
-    let text=try await Task.detached(priority:.userInitiated){try ocrText(img)}.value
-    guard !text.isEmpty else{throw WindowFault.empty}
-    return WindowContext(app:app.localizedName ?? "программа",text:String(redactWindowText(text).prefix(6500)),capturedAt:Date())
+    let result=try await Task.detached(priority:.userInitiated){try ocrWindow(img,pointer:position)}.value
+    guard !result.text.isEmpty else{throw WindowFault.empty}
+    return WindowContext(app:app.localizedName ?? "программа",text:String(redactWindowText(result.text).prefix(6500)),nearPointer:String(redactWindowText(result.near).prefix(700)),capturedAt:Date())
 }
 func redactWindowText(_ text:String)->String {
     text.split(separator:"\n",omittingEmptySubsequences:false).map{line in
@@ -113,7 +116,16 @@ func redactWindowText(_ text:String)->String {
         return String(line)
     }.joined(separator:"\n")
 }
-func ocrText(_ img:CGImage)throws->String{
+func normalizedWindowPoint(_ point:CGPoint,frame:CGRect)->CGPoint?{
+    guard frame.width>0,frame.height>0,frame.contains(point) else{return nil}
+    return CGPoint(x:(point.x-frame.minX)/frame.width,y:1-(point.y-frame.minY)/frame.height)
+}
+func rectDistance(_ point:CGPoint,_ rect:CGRect)->Double{
+    let dx=max(rect.minX-point.x,0,point.x-rect.maxX),dy=max(rect.minY-point.y,0,point.y-rect.maxY)
+    return hypot(dx,dy)
+}
+struct OCRWindowResult{let text:String;let near:String}
+func ocrWindow(_ img:CGImage,pointer:CGPoint?)throws->OCRWindowResult{
     let request=VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     let supported=(try? request.supportedRecognitionLanguages()) ?? []
@@ -121,9 +133,22 @@ func ocrText(_ img:CGImage)throws->String{
     if !langs.isEmpty{request.recognitionLanguages=langs}
     request.usesLanguageCorrection=true
     try VNImageRequestHandler(cgImage:img,options:[:]).perform([request])
-    return (request.results ?? []).compactMap{$0.topCandidates(1).first?.string}.joined(separator:"\n")
+    let observations=request.results ?? []
+    let all=observations.compactMap{$0.topCandidates(1).first?.string}.joined(separator:"\n")
+    var nearby="Курсор вне выбранного окна."
+    if let point=pointer {
+        let sorted=observations.sorted{rectDistance(point,$0.boundingBox)<rectDistance(point,$1.boundingBox)}
+        let items=sorted.prefix(4).filter{rectDistance(point,$0.boundingBox)<0.16}.compactMap{$0.topCandidates(1).first?.string}
+        nearby=items.isEmpty ? "Рядом с курсором читаемого текста нет." : items.joined(separator:" | ")
+    }
+    return OCRWindowResult(text:all,near:nearby)
+}
+func ocrText(_ img:CGImage)throws->String{try ocrWindow(img,pointer:nil).text
 }
 func testContextActions(){
+    precondition(normalizedWindowPoint(CGPoint(x:150,y:250),frame:CGRect(x:100,y:200,width:100,height:100))==CGPoint(x:0.5,y:0.5))
+    precondition(normalizedWindowPoint(CGPoint(x:0,y:0),frame:CGRect(x:100,y:200,width:100,height:100))==nil)
+    precondition(rectDistance(CGPoint(x:0.5,y:0.5),CGRect(x:0.45,y:0.45,width:0.1,height:0.1))==0)
     precondition(parse("Джарвис, замени выделенный текст на Привет, мир!",voice:true) == .editSelection("Привет, мир!"))
     precondition(parse("Джарвис, исправь выделенный текст",voice:true) == .polishSelection)
     precondition(parse("Джарвис, блин, мне бы чутка потише",voice:true) == .step(-10))

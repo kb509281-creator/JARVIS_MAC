@@ -7,7 +7,19 @@ final class SpeechSilenceGate: @unchecked Sendable {
     private let lock=NSLock()
     private var lastVoice:TimeInterval=0,lastText:TimeInterval=0
     private var noiseSamples:[Float]=[]
-    static let pause:TimeInterval=2.0
+    // End-of-utterance adapts to completion cues while preserving a pause
+    // for unfinished clauses. A fresh audio or transcript event resets the clock.
+    static func delay(_ phrase:String,final:Bool)->TimeInterval {
+        let t=phrase.trimmingCharacters(in:.whitespacesAndNewlines)
+        let words=normalized(t).split(separator:" ").map(String.init)
+        guard let last=words.last else{return 1.1}
+        let unfinished:Set<String>=["и","а","но","или","что","чтобы","когда","если","потому","например","короче","значит","в","на","для","с","по","у","из","к","от","про","не","мне","тебе","открой","закрой","найди","отправь","поставь","э","эм","ну"]
+        if unfinished.contains(last) || t.hasSuffix(",") || t.hasSuffix("…") || t.hasSuffix("...") || t.hasSuffix(":"){return 3.0}
+        if final{return 0.85}
+        if t.hasSuffix("?") || t.hasSuffix("!") || t.hasSuffix("."){return 1.05}
+        if words.count<=2{return 1.3}
+        return words.count>=12 ? 1.7 : 1.45
+    }
     func reset(_ now:TimeInterval=ProcessInfo.processInfo.systemUptime) {
         lock.lock();lastVoice=now;lastText=now;noiseSamples.removeAll(keepingCapacity:true);lock.unlock()
     }
@@ -17,9 +29,9 @@ final class SpeechSilenceGate: @unchecked Sendable {
     func text(_ now:TimeInterval=ProcessInfo.processInfo.systemUptime) {
         lock.lock();lastText=now;lock.unlock()
     }
-    func ready(_ now:TimeInterval=ProcessInfo.processInfo.systemUptime)->Bool {
+    func ready(_ now:TimeInterval=ProcessInfo.processInfo.systemUptime,phrase:String="",final:Bool=false)->Bool {
         lock.lock();defer{lock.unlock()}
-        return now-max(lastVoice,lastText)>=Self.pause
+        return now-max(lastVoice,lastText)>=Self.delay(phrase,final:final)
     }
     func inspect(_ buffer:AVAudioPCMBuffer) {
         guard let channel=buffer.floatChannelData?[0],buffer.frameLength>0 else{return}
@@ -52,10 +64,15 @@ func conciseAnswer(_ response:String,_ question:String)->String {
 }
 func testVoiceTiming(){
     let gate=SpeechSilenceGate();gate.reset(0);gate.voice(1);gate.text(1.2)
-    precondition(!gate.ready(3.19));precondition(gate.ready(3.21))
-    gate.voice(3);precondition(!gate.ready(4.99));precondition(gate.ready(5.01))
+    precondition(!gate.ready(1.9,phrase:"Джарвис, как дела?",final:true))
+    precondition(gate.ready(2.1,phrase:"Джарвис, как дела?",final:true))
+    precondition(!gate.ready(3.9,phrase:"Джарвис открой и",final:true))
+    precondition(gate.ready(4.21,phrase:"Джарвис открой и",final:true))
+    gate.voice(4.15);precondition(!gate.ready(4.8,phrase:"Джарвис открой Safari",final:true))
+    precondition(gate.ready(5.1,phrase:"Джарвис открой Safari",final:true))
+    precondition(SpeechSilenceGate.delay("а потом когда",final:false)>SpeechSilenceGate.delay("Как дела?",final:true))
     precondition(likelyEcho("Проверю эту информацию для тебя","Проверю эту информацию для тебя, подожди."))
     precondition(!likelyEcho("Да","Да, конечно."))
     precondition(conciseAnswer("Почему небо голубое? Из-за рассеяния света.","почему небо голубое")=="Из-за рассеяния света.")
-    print("PASS two-second speech/transcript quiet gate and echo/answer filtering")
+    print("PASS adaptive speech/transcript end-of-utterance gate and echo/answer filtering")
 }
