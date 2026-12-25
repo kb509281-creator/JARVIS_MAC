@@ -20,44 +20,134 @@ func extra(_ s:String,_ raw:String)->Action? {
  }
  return .search(title+" фильм смотреть")
  }
- for p in ["закрой ","заверши работу ","заверши ","выйди из "] where s.hasPrefix(p){
- return .close(String(s.dropFirst(p.count)))
- }
- if s.contains("погод") && !s.hasPrefix("открой") && !s.hasPrefix("запусти") && !s.hasPrefix("найди") && !s.hasPrefix("почему") {
+ if let command=applicationCommand(s,closing:true){return command}
+ if s.contains("погод") && applicationCommand(s,closing:false)==nil && !s.hasPrefix("найди") && !s.hasPrefix("почему") {
  return .weather(s)
  }
  if s.contains("на рынке") || s.contains("крипторын") || s.contains("курс биткоина") {return .market(s)}
  return nil
 }
 
+// A distinct internal target: never interpreted as an application name.
+let currentApplicationTarget = "@frontmost"
+
+func applicationCommand(_ phrase:String,closing:Bool)->Action? {
+ let verbs = closing ? [
+ "заверши работу","завершить работу","выйди из","выйти из","закрой","закрыть",
+ "выключи","выключить","заверши","завершить","останови приложение","quit","close"
+ ] : ["открой","открыть","запусти","запустить","включи","включить","open","launch"]
+ guard let verb=verbs.first(where:{phrase==$0 || phrase.hasPrefix($0+" ")}) else{return nil}
+ var target=String(phrase.dropFirst(verb.count)).trimmingCharacters(in:.whitespaces)
+ // These phrases are already handled by the system-command parser.
+ if closing && ["звук","микрофон"].contains(target){return nil}
+ if target.isEmpty{return .clarify(closing ? "Какую программу закрыть?" : "Какую программу открыть?")}
+ let generic=["программу","программа","программы","приложение","приложения","приложении",
+ "текущую программу","текущее приложение","текущей программы","текущего приложения",
+ "активную программу","активное приложение","активной программы","активного приложения",
+ "эту программу","это приложение","этой программы","этого приложения",
+ "переднюю программу","переднее приложение","current app","current application"]
+ if closing && ["программы","приложения"].contains(target) && ["закрой","закрыть","выключи","выключить","close"].contains(verb){return .clarify("Назови одну программу, которую нужно закрыть.")}
+ if generic.contains(target) {
+ return closing ? .close(currentApplicationTarget) : .clarify("Какую программу открыть?")
+ }
+ if closing && ["ее","его","это","текущее","текущую"].contains(target){
+ return .clarify("Назови программу, которую нужно закрыть, или скажи «закрой текущую программу».")
+ }
+ for prefix in ["приложение ","приложения ","программу ","программы ","программа ","app ","application "] where target.hasPrefix(prefix) {
+ target=String(target.dropFirst(prefix.count))
+ break
+ }
+ if closing && (target.hasPrefix("все ") || target=="все" || target.hasPrefix("всех ") || target.contains(" и ") || target.contains(" затем ") || target.contains(" потом ")){
+ return .clarify("Назови одну программу, которую нужно закрыть.")
+ }
+ if closing && ["окно","вкладку","вкладки","окна"].contains(where:{target==$0 || target.hasPrefix($0+" ")}){
+ return .clarify("Уточни название программы. Закрытие окна не завершает работу приложения.")
+ }
+ return closing ? .close(target) : .open(target)
+}
+
+// Stable bundle identifiers for the two Telegram distributions and OpenAI apps.
+// Aliases match complete normalized names only; no substring/fuzzy termination.
+func appBundleIDs(_ name:String)->[String] {
+ let n=normalized(name)
+ switch n {
+ case "telegram","телеграм","телеграмм","телеграма","телеграмма","телеграме","телега","телегу","телеги":
+ return ["ru.keepcoder.Telegram","org.telegram.desktop"]
+ case "telegram desktop","телеграм десктоп":return ["org.telegram.desktop"]
+ case "telegram mac","телеграм мак":return ["ru.keepcoder.Telegram"]
+ case "chatgpt","чат gpt","чат джипити","чат джи пи ти","чат гпт","чат джи пи ти мак","чат джипити мак":
+ return ["com.openai.chat","com.openai.codex"]
+ case "codex","кодекс":return ["com.openai.codex"]
+ case "google chrome","chrome","хром","хрома","гугл хром","гугл хрома":return ["com.google.Chrome"]
+ case "сафари","safari":return ["com.apple.Safari"]
+ case "спотифая","спотифай","споти фай","spotify":return ["com.spotify.client"]
+ case "стима","стим","steam":return ["com.valvesoftware.steam"]
+ case "дискорда","дискорд","discord":return ["com.hnc.Discord"]
+ case "вс код","vs code","vscode","visual studio code","код","кода":return ["com.microsoft.VSCode"]
+ case "терминал","терминала","терминал мак","terminal":return ["com.apple.Terminal"]
+ case "файндер","файндера","finder":return ["com.apple.finder"]
+ case "настройки","настроек","system settings":return ["com.apple.systempreferences"]
+ case "почта","почту","почты","mail":return ["com.apple.mail"]
+ case "календарь","календаря","calendar":return ["com.apple.iCal"]
+ case "заметки","заметок","notes":return ["com.apple.Notes"]
+ case "музыка","музыку","музыки","music":return ["com.apple.Music"]
+ case "калькулятора","калькулятор","calculator":return ["com.apple.calculator"]
+ default:return apps[n].map{[$0]} ?? []
+ }
+}
+
 @MainActor func appURL(_ name:String)->URL? {
- let ws=NSWorkspace.shared
- if let id=links[name] ?? apps[name],let url=ws.urlForApplication(withBundleIdentifier:id){return url}
+ let ws=NSWorkspace.shared,n=normalized(name)
+ if let id=links[n]{return ws.urlForApplication(withBundleIdentifier:id)}
+ for id in appBundleIDs(n) {
+ if let url=ws.urlForApplication(withBundleIdentifier:id){return url}
+ }
  let roots=["/Applications","/System/Applications","/System/Applications/Utilities","/Applications/Utilities",fm.homeDirectoryForCurrentUser.path+"/Applications"]
  for root in roots {
  let entries=(try? fm.contentsOfDirectory(at:URL(fileURLWithPath:root),includingPropertiesForKeys:nil,options:.skipsHiddenFiles)) ?? []
  for url in entries where url.pathExtension=="app" {
- if normalized(url.deletingPathExtension().lastPathComponent)==name || normalized(fm.displayName(atPath:url.path))==name {return url}
+ if normalized(url.deletingPathExtension().lastPathComponent)==n || normalized(fm.displayName(atPath:url.path))==n {return url}
  }
  }
  return nil
 }
 
 @MainActor func closeApp(_ name:String) async ->String {
- let id=appURL(name).flatMap{Bundle(url:$0)?.bundleIdentifier}
- let matches=NSWorkspace.shared.runningApplications.filter{app in
- guard app.activationPolicy == .regular else{return false}
- if let id=id{return app.bundleIdentifier==id}
- return normalized(app.localizedName ?? "")==name
+ let ws=NSWorkspace.shared
+ let app:NSRunningApplication
+ if name==currentApplicationTarget {
+ guard let target=ws.frontmostApplication,target.activationPolicy == .regular,
+ target.processIdentifier != ProcessInfo.processInfo.processIdentifier else{
+ return "Не определил активную программу. Скажи её название."
  }
- guard matches.count==1,let app=matches.first else{return matches.isEmpty ? "Не нашёл такую запущенную программу." : "Открыто несколько копий. Уточни программу."}
- guard app.bundleIdentifier != "com.apple.finder",app.processIdentifier != ProcessInfo.processInfo.processIdentifier else{return "Используй системное меню."}
- guard app.terminate() else{return "Программа отклонила запрос на выход."}
+ app=target
+ }else{
+ let n=normalized(name)
+ let ids=links[n].map{[$0]} ?? appBundleIDs(n)
+ let matches=ws.runningApplications.filter{candidate in
+ guard candidate.activationPolicy == .regular,!candidate.isTerminated else{return false}
+ if !ids.isEmpty{return candidate.bundleIdentifier.map(ids.contains) ?? false}
+ return normalized(candidate.localizedName ?? "")==n ||
+ normalized(candidate.bundleURL?.deletingPathExtension().lastPathComponent ?? "")==n
+ }
+ guard matches.count==1,let target=matches.first else{
+ return matches.isEmpty ? "Не нашёл такую запущенную программу. Назови её точнее." : "Открыто несколько подходящих программ. Уточни название, например Telegram Desktop или Telegram Mac."
+ }
+ app=target
+ }
+ let protected=["com.apple.finder","com.apple.dock","com.apple.SystemUIServer","com.apple.loginwindow","com.apple.controlcenter"]
+ guard !app.isTerminated,app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+ !protected.contains(app.bundleIdentifier ?? "") else{return "Эту программу нужно закрыть через системное меню."}
+ // Standard graceful application termination only; macOS/app handles unsaved
+ // documents and may ask to save or cancel. Never force-terminate or send keys.
+ let title=app.localizedName ?? "программа"
+ guard app.terminate() else{return "Программа "+title+" отклонила запрос на выход."}
  for _ in 0..<20 {
- if app.isTerminated{return "Готово."}
+ if Task.isCancelled{return "Запросил выход из "+title+". Проверь программу."}
+ if app.isTerminated{return "Закрыл "+title+"."}
  try? await Task.sleep(nanoseconds:100000000)
  }
- return "Запросил выход. Проверь, нужно ли сохранить изменения."
+ return "Запросил выход из "+title+". Если есть несохранённые изменения, проверь диалог программы."
 }
 
 func address(_ base:String,_ params:[String:String])->URL? {

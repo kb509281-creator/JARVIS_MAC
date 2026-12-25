@@ -82,71 +82,7 @@ func renderVoice(_ text:String,dir:URL)async throws->URL{
  if !p.isRunning{break}
  try await Task.sleep(nanoseconds:50000000)
  }
- guard !p.isRunning,p.terminationStatus==0,let sound=try? AVAudioFile(forReading:work),sound.length>1000 else{throw Fault("Не удалось синтезировать пробный звук. Проверь комплект голоса.")}
- try fm.moveItem(at:work,to:target)
- return target
-}
-@MainActor final class Components:ObservableObject{
- static let shared=Components()
- @Published var voice=fm.fileExists(atPath:voiceDir.appendingPathComponent("sample.wav").path)
- @Published var ai=fm.fileExists(atPath:home.appendingPathComponent("ready").path)
- @Published var message=""
- @Published var working=false
- @Published var visible = !fm.fileExists(atPath:voiceDir.appendingPathComponent("sample.wav").path)
- private var job:Task<Void,Never>?
- private var service:Process?
- private var clip:AVAudioPlayer?
- private let port=Int.random(in:49160...63500)
- var base:String{"http://127.0.0.1:"+String(port)}
- func shutdown(){if service?.isRunning==true{service?.terminate()};service=nil}
- func cancel(){job?.cancel();if !ai{shutdown()}}
- func launch() async throws{
- if service?.isRunning==true{return}
- let exe=try findExe(in:aiDir,name:"ollama")
- let p=Process();p.executableURL=exe;p.arguments=["serve"]
- var env=ProcessInfo.processInfo.environment
- env["OLLAMA_HOST"]="127.0.0.1:"+String(port);env["OLLAMA_MODELS"]=modelDir.path;env["OLLAMA_NO_CLOUD"]="1";env["OLLAMA_KEEP_ALIVE"]="3m"
- env["HOME"]=home.path;env["OLLAMA_CONTEXT_LENGTH"]="2048"
- p.environment=env;p.currentDirectoryURL=aiDir;p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
- try p.run();service=p
- for _ in 0..<60{
- try await Task.sleep(nanoseconds:200000000)
- guard p.isRunning else{service=nil;throw Fault("Локальная служба ИИ не запустилась. Попробуй переустановить компонент.")}
- if let (_,r)=try? await URLSession.shared.data(from:URL(string:base+"/api/version")!), (r as? HTTPURLResponse)?.statusCode==200{return}
- }
- shutdown();throw Fault("Служба не ответила за 12 секунд.")
- }
- func pull()async throws{
- var request=URLRequest(url:URL(string:base+"/api/pull")!,timeoutInterval:1800)
- request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
- request.httpBody=Data(#"{"model":"qwen2.5:3b","stream":true}"#.utf8)
- let (bytes,response)=try await URLSession.shared.bytes(for:request)
- guard (response as? HTTPURLResponse)?.statusCode==200 else{throw Fault("Модель недоступна. Проверь подключение.")}
- for try await line in bytes.lines{
- try Task.checkCancellation()
- guard let row=try JSONSerialization.jsonObject(with:Data(line.utf8)) as? [String:Any] else{continue}
- if let error=row["error"] as? String{throw Fault(error)}
- if row["status"] as? String=="success"{return}
- if let n=row["completed"] as? Int,let d=row["total"] as? Int,d>0{message="Загрузка части модели • "+String(n*100/d)+" %"}
- }
- throw Fault("Загрузка модели прервана. Нажми «Установить» ещё раз.")
- }
- func install(_ speech:Bool){
- guard !working else{return}
- working=true;message="Подготовка…"
- job=Task{
- defer{working=false;job=nil}
- do{
- try fm.createDirectory(at:home,withIntermediateDirectories:true)
- let stage=home.appendingPathComponent(UUID().uuidString)
- try fm.createDirectory(at:stage,withIntermediateDirectories:true)
- defer{try? fm.removeItem(at:stage)}
- if speech{
- let packed=stage.appendingPathComponent("packed")
- let unpacked=stage.appendingPathComponent("data")
- for d in [packed,unpacked]{try fm.createDirectory(at:d,withIntermediateDirectories:true)}
- message="1/3 • Загружаю речевой модуль…"
- try await installPart("k2-fsa/sherpa-onnx/releases/download/v1.13.8/"+runtime+".tar.bz2","2249f97f10df7d828af1b0d10e3d1eeaa2198b60b9a999a7ed853c150181ccfd",packed)
+ guard !p.isRunning,p.terminationStatus==0,let sound=try? AVAudioFile(forReading:work),sound.length>1000 else{throw Fault("Не удалось синтезировать про…945 tokens truncated…ases/download/v1.13.8/"+runtime+".tar.bz2","2249f97f10df7d828af1b0d10e3d1eeaa2198b60b9a999a7ed853c150181ccfd",packed)
  message="2/3 • Загружаю мужской голос Дмитрия…"
  try await installPart("k2-fsa/sherpa-onnx/releases/download/tts-models/"+profile+".tar.bz2",nil,unpacked)
  try prepareVoice(stage)

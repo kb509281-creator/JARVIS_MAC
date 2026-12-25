@@ -10,7 +10,8 @@ var links:[String:String] {
 }
 func latency(_ a:Action)->UInt64 {
  switch a{
- case .open,.close,.mute,.step,.clock,.date,.battery,.stop:return 340000000
+ case .close,.clarify:return 1450000000 // Wait for the full spoken target, not a partial “закрой программу”.
+ case .open,.mute,.step,.clock,.date,.battery,.stop:return 340000000
  case .volume:return 510000000
  case .message,.film:return 1550000000
  case .search,.question,.weather,.market:return 1100000000
@@ -21,16 +22,29 @@ func latency(_ a:Action)->UInt64 {
 let apps = ["спотифай":"com.spotify.client","споти фай":"com.spotify.client","spotify":"com.spotify.client","хром":"com.google.Chrome","гугл хром":"com.google.Chrome","телега":"ru.keepcoder.Telegram","слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
 let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
 enum Action:Equatable {
- case close(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+ case close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
 }
 func parse(_ input:String, voice:Bool)->Action {
- let words=input.lowercased().replacingOccurrences(of:"ё",with:"е").split{!$0.isLetter && !$0.isNumber}.map(String.init)
- let wake=["джарвис","джарвес","джервис","jarvis","джарвисc"]
- let idx=words.firstIndex(where:wake.contains)
- if voice && idx != 0 && !(idx==1 && ["эй","привет","слушай"].contains(words.first ?? "")) {return .ignore}
- var s=words.dropFirst((idx==0 || idx==1) ? (idx!+1) : 0).joined(separator:" ")
- for p in ["пожалуйста ","можешь пожалуйста ","можешь ","вопрос ","скажи мне ","скажи ","подскажи "] where s.hasPrefix(p){s=String(s.dropFirst(p.count))}
- if s.hasSuffix(" пожалуйста"){s=String(s.dropLast(11))}
+ let words=normalized(input).split(separator:" ").map(String.init)
+ let wake=["джарвис","джарвес","джервис","jarvis","джарвисc","джарвисс","джар вис"]
+ let greetings=["эй","привет","слушай","так","алло","ну"]
+ var start=0
+ if words.first.map(wake.contains)==true {start=1}
+ else if words.count>=2,greetings.contains(words[0]),wake.contains(words[1]) {start=2}
+ else if words.count>=2,words[0]=="джар",words[1]=="вис" {start=2}
+ else if words.count>=3,greetings.contains(words[0]),words[1]=="джар",words[2]=="вис" {start=3}
+ if voice && start==0{return .ignore}
+ var s=words.dropFirst(start).joined(separator:" ")
+ // Remove polite wrappers only at the command boundary, never from its payload.
+ let polite=["пожалуйста ","можешь пожалуйста ","можешь ","мог бы ","будь добр ","давай ","ну давай ","а можешь ","а теперь "]
+ while let p=polite.first(where:{s.hasPrefix($0)}){s=String(s.dropFirst(p.count))}
+ if s.hasSuffix(" пожалуйста"){s=String(s.dropLast(" пожалуйста".count))}
+ // A question about commands is not permission to execute one.
+ for p in ["вопрос ","скажи мне ","скажи ","подскажи "] where s.hasPrefix(p){
+ s=String(s.dropFirst(p.count))
+ if applicationCommand(s,closing:true) != nil || applicationCommand(s,closing:false) != nil{return .question(s)}
+ break
+ }
  if let result=extra(s,input){return result}
  if s=="отмени таймер" || s=="сбрось таймер"{return .cancelTimer}
  for prefix in ["поставь таймер на ","таймер на ","таймер "] where s.hasPrefix(prefix) {
@@ -40,6 +54,7 @@ func parse(_ input:String, voice:Bool)->Action {
  guard let n=Int(parts[0]) ?? names[String(parts[0])],(1...86400).contains(n) else{return .unknown}
  let k=parts[1].hasPrefix("минут") ? 60 : parts[1].hasPrefix("секунд") ? 1 : parts[1].hasPrefix("час") ? 3600 : 0
  if (1...86400).contains(n*k){return .timer(n*k)}
+ return .unknown
  }
  switch s {
  case "","привет","ты тут","ты здесь":return .hello
@@ -53,23 +68,48 @@ func parse(_ input:String, voice:Bool)->Action {
  case "тише","сделай тише":return .step(-10)
  default:break
  }
- for p in ["громкость ","установи громкость ","поставь громкость на ","громкость на "] where s.hasPrefix(p) {
+ for p in ["установи громкость на ","поставь громкость на ","громкость на ","установи громкость ","громкость "] where s.hasPrefix(p) {
  let n=String(s.dropFirst(p.count)).split(separator:" ").first.map(String.init) ?? ""
  if let i=Int(n) ?? ["ноль":0,"десять":10,"двадцать":20,"тридцать":30,"сорок":40,"пятьдесят":50,"шестьдесят":60,"семьдесят":70,"восемьдесят":80,"девяносто":90,"сто":100][n], (0...100).contains(i){return .volume(i)}
+ return .unknown
  }
- for p in ["открой приложение ","запусти приложение ","открой ","запусти ","включи "] where s.hasPrefix(p) {
- let n=String(s.dropFirst(p.count))
- return .open(n)
- }
+ if let a=applicationCommand(s,closing:false){return a}
  for p in ["найди в интернете ","найди ","загугли "] where s.hasPrefix(p){return .search(String(s.dropFirst(p.count)))}
  return .question(s)
 }
 func testParser(){
  let tests:[(String,Action)]=[("Джарвис таймер на пять минут",.timer(300)),("Джарвис таймер на 20 секунд",.timer(20)),("Джарвис отмени таймер",.cancelTimer),("Джарвис открой ChatGPT",.open("chatgpt")),("Джарвис таймер на 99 часов",.unknown),("Привет, Джарвис!",.hello),("Джарвис, открой Сафари!",.open("сафари")),("Джарвис громкость 40%",.volume(40)),("Джарвис, громкость на пятьдесят",.volume(50)),("Джарвис открой терминал",.open("терминал")),("Джарвис, закрой Спотифай",.close("спотифай")),("Джарвис, открой Spotify",.open("spotify")),("Джарвис, какая сегодня погода?",.weather("какая сегодня погода")),("Джарвис, почему небо голубое?",.question("почему небо голубое")),("Джарвис, открой фильм Дюна на Киного",.film("дюна","киного")),("Джарвис напиши в Телеграме @test_user Привет!",.message("test_user","Привет!")),("закрой Spotify",.ignore),("Джарвис что на рынке",.market("что на рынке")),("включи звук",.ignore),("Джарвис выключи звук",.mute(true)),("Джарвис тише",.step(-10)),("Джарвис стоп",.stop),("Jarvis вопрос как дела",.question("как дела")),("Джарвис найди в интернете тест",.search("тест")),("не слушай джарвис открой стим",.ignore),("Джарвис громкость 130",.unknown),("Джарвис заряд",.battery)]
- for (s,a) in tests {precondition(parse(s,voice:true)==a,s)}
+ let appTests:[(String,Action)]=[
+ ("Джарвис, закрой программу",.close(currentApplicationTarget)),
+ ("Джарвис, заверши работу текущего приложения",.close(currentApplicationTarget)),
+ ("Эй, Джарвис, можешь пожалуйста закрыть приложение Telegram?",.close("telegram")),
+ ("Джарвис, выйди из Телеграма",.close("телеграма")),
+ ("Джарвис, выключи Сафари",.close("сафари")),
+ ("Джарвис, пожалуйста, запусти программу Google Chrome",.open("google chrome")),
+ ("Джарвис, открыть Safari, пожалуйста",.open("safari")),
+ ("Джар вис, открой VS Code",.open("vs code")),
+ ("Джарвис, закрой",.clarify("Какую программу закрыть?")),
+ ("Джарвис, закрой все приложения",.clarify("Назови одну программу, которую нужно закрыть.")),
+ ("Джарвис, закрой Safari и Telegram",.clarify("Назови одну программу, которую нужно закрыть.")),
+ ("Джарвис, закрой окно",.clarify("Уточни название программы. Закрытие окна не завершает работу приложения.")),
+ ("Джарвис, не закрывай Safari",.question("не закрывай safari")),
+ ("Джарвис, как закрыть Telegram?",.question("как закрыть telegram")),
+ ("Джарвис, не открой Safari",.question("не открой safari")),
+ ("Джарвис, вопрос: закрыть Safari?",.question("закрыть safari")),
+ ("Джарвис закрой программы",.clarify("Назови одну программу, которую нужно закрыть.")),
+ ("Мой Джарвис закрой Safari",.ignore),
+ ("Джарвис, открой программу",.clarify("Какую программу открыть?"))
+ ]
+ for (s,a) in tests+appTests {precondition(parse(s,voice:true)==a,s)}
+ precondition(parse("закрой Telegram",voice:false) == .close("telegram"))
+ precondition(parse("обсуждаем Джарвис открой Safari",voice:false) == .question("обсуждаем джарвис открой safari"))
+ precondition(appBundleIDs("телеграма").contains("ru.keepcoder.Telegram"))
+ precondition(appBundleIDs("telegram").contains("org.telegram.desktop"))
+ precondition(appBundleIDs("chatgpt").contains("com.openai.chat"))
+ precondition(appBundleIDs("safari") == ["com.apple.Safari"])
  let start=Date()
- for _ in 0..<500 {for (s,a) in tests {precondition(parse(s,voice:true)==a)}}
- print("OK",tests.count,"mean parser ms",Date().timeIntervalSince(start)*1000/Double(500*tests.count))
+ for _ in 0..<500 {for (s,a) in tests+appTests {precondition(parse(s,voice:true)==a)}}
+ print("OK",tests.count+appTests.count,"mean parser ms",Date().timeIntervalSince(start)*1000/Double(500*(tests.count+appTests.count)))
 }
 func readTool(_ path:String,_ args:[String])->String {
  let p=Process(),out=Pipe()
@@ -88,6 +128,9 @@ func readTool(_ path:String,_ args:[String])->String {
  @Published var network=false
  @Published var sound=true
  @Published var fast=true
+ @Published var conversationMode=UserDefaults.standard.object(forKey:"conversationMode") as? Bool ?? true {
+ didSet { UserDefaults.standard.set(conversationMode,forKey:"conversationMode");if !conversationMode{dialogueUntil = .distantPast} }
+ }
  @Published var timerEnd:Date?
  private var countdown:Task<Void,Never>?
  func bind(){
@@ -99,7 +142,7 @@ func readTool(_ path:String,_ args:[String])->String {
  alert.accessoryView=field;alert.addButton(withTitle:"Добавить");alert.addButton(withTitle:"Отмена")
  guard alert.runModal() == .alertFirstButtonReturn else{return}
  let alias=field.stringValue.lowercased().replacingOccurrences(of:"ё",with:"е").split{!$0.isNumber && !$0.isLetter}.joined(separator:" ")
- guard !alias.isEmpty,sites[alias]==nil,apps[alias]==nil,!["загрузки","документы","рабочий стол"].contains(alias) else{reply="Выбери другое имя, это уже занято.";return}
+ guard !alias.isEmpty,sites[alias]==nil,appBundleIDs(alias).isEmpty,!["загрузки","документы","рабочий стол"].contains(alias) else{reply="Выбери другое имя, это уже занято.";return}
  links[alias]=id;reply="Теперь скажи «Джарвис, открой "+alias+"»."
  }
  @Published var busy=false
@@ -113,12 +156,22 @@ func readTool(_ path:String,_ args:[String])->String {
  private var active=0
  private var failures=0
  private var followUntil=Date.distantPast
+ private var dialogueUntil=Date.distantPast
  private func spoken(_ phrase:String)->Action{
  let a=parse(phrase,voice:true)
- if a == .ignore && followUntil>Date() && !phrase.isEmpty{return parse(phrase,voice:false)}
+ if a == .ignore && conversationMode && dialogueUntil>Date() && !phrase.isEmpty {
+ let follow=parse(phrase,voice:false)
+ switch follow {case .question,.stop:return follow;default:return .ignore}
+ }
+ if a == .ignore && followUntil>Date() && !phrase.isEmpty{
+ let follow=parse(phrase,voice:false)
+ if case .close = follow{return .ignore} // A close request always needs a fresh wake word.
+ return follow
+ }
  return a
  }
  private var memory=[[String:String]]()
+ func resetDialogue(){memory.removeAll();dialogueUntil = .distantPast;reply="Начали новый разговор."}
  private let rec=SFSpeechRecognizer(locale:Locale(identifier:"ru-RU"))
  func start(){
  listening=true;status="Запрашиваю доступ";failures=0
@@ -139,7 +192,7 @@ func readTool(_ path:String,_ args:[String])->String {
  req?.endAudio();task?.cancel();task=nil;req=nil
  }
  func stop(){
- listening=false;followUntil = .distantPast;clear();active+=1;busy=false;status="Микрофон выключен"
+ listening=false;followUntil = .distantPast;dialogueUntil = .distantPast;clear();active+=1;busy=false;status="Микрофон выключен"
  speaker?.stop();speaker=nil
  }
  func listen(){
@@ -156,10 +209,12 @@ func readTool(_ path:String,_ args:[String])->String {
  installed=true
  do{try engine.start()}catch{fail(error.localizedDescription);return}
  let id=generation
- status=followUntil>Date() ? "Слушаю команду без обращения" : "Слушаю • скажи «Джарвис» и команду"
+ status=dialogueUntil>Date() ? "Диалог • можешь продолжить вопрос" : followUntil>Date() ? "Слушаю команду без обращения" : "Слушаю • скажи «Джарвис» и команду"
+ let deadline=max(followUntil,dialogueUntil)
+ let waitSeconds=max(0.1,min(21,deadline.timeIntervalSinceNow+0.1))
  Task{
- try? await Task.sleep(nanoseconds:8100000000)
- if generation==id && listening && followUntil<Date(){status="Слушаю • скажи «Джарвис» и команду"}
+ try? await Task.sleep(nanoseconds:UInt64(waitSeconds*1_000_000_000))
+ if generation==id && listening && followUntil<Date() && dialogueUntil<Date(){status="Слушаю • скажи «Джарвис» и команду"}
  }
  task=rec.recognitionTask(with:r){ [weak self] result,error in
  let phrase=result?.bestTranscription.formattedString ?? ""
@@ -185,7 +240,7 @@ func readTool(_ path:String,_ args:[String])->String {
  guard !busy else{return}
  let a=voice ? spoken(s):parse(s,voice:false)
  if a == .ignore{return}
- followUntil = .distantPast;clear();heard=s;busy=true;status="Выполняю";active+=1
+ followUntil = .distantPast;dialogueUntil = .distantPast;clear();heard=s;busy=true;status="Выполняю";active+=1
  let id=active
  Task{
  let response=await perform(a)
@@ -205,6 +260,9 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  guard id==active else{return}
  if voice && a == .hello{followUntil=Date().addingTimeInterval(8)}
+ if voice && conversationMode && Components.shared.ai {
+ if case .question = a {dialogueUntil=Date().addingTimeInterval(20)}
+ }
  busy=false;status="Готов";if listening{listen()}
  }
  }
@@ -222,7 +280,7 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  return "Таймер запущен."
  case .hello:return "На связи, Кирилл."
- case .stop:followUntil = .distantPast;listening=false;return "Микрофон выключен."
+ case .stop:followUntil = .distantPast;dialogueUntil = .distantPast;listening=false;return "Микрофон выключен."
  case .clock,.date:
  let f=DateFormatter();f.locale=Locale(identifier:"ru_RU");f.dateFormat=a == .clock ? "HH:mm" : "EEEE, d MMMM";return f.string(from:Date())
  case .battery:
@@ -240,6 +298,7 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  return readTool("/usr/bin/osascript",["-e",cmd])=="ERROR" ? "Не удалось изменить звук." : "Готово."
  case .close(let name):return await closeApp(name)
+ case .clarify(let message):return message
  case .weather(let q):return await weather(q)
  case .market(let q):
  if q.contains("акци") || q.contains("фондов"){return await perform(.search("фондовый рынок сегодня"))}
@@ -274,12 +333,12 @@ func readTool(_ path:String,_ args:[String])->String {
  var r=URLRequest(url:URL(string:c.base+"/api/chat")!,timeoutInterval:80)
  r.httpMethod="POST";r.setValue("application/json",forHTTPHeaderField:"Content-Type")
  let user=["role":"user","content":q]
- let msgs=[["role":"system","content":"Ты русскоязычный голосовой помощник Кирилла. Отвечай кратко, без разметки. Ты только беседуешь и не выполняешь действий."]]+memory.suffix(8)+[user]
+ let msgs=[["role":"system","content":"Ты русскоязычный голосовой помощник Кирилла. Отвечай естественно по-русски, помни предыдущие реплики разговора, допускай уточняющие вопросы. Без лишней разметки. Ты только беседуешь и не выполняешь действий. Если просят управлять Mac или команда неясна, подскажи точную команду (например, «Джарвис, закрой Telegram» или «Джарвис, закрой текущую программу»), но никогда не утверждай, что уже выполнил действие."]]+memory.suffix(12)+[user]
  do{
- r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"messages":msgs,"options":["num_predict":160]])
+ r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"messages":msgs,"options":["num_predict":fast ? 160 : 300]])
  let (data,_)=try await URLSession.shared.data(for:r)
  if let j=try JSONSerialization.jsonObject(with:data) as? [String:Any],let m=j["message"] as? [String:Any],let t=m["content"] as? String{
- memory += [user,["role":"assistant","content":t]];memory=Array(memory.suffix(8));return String(t.prefix(680))}
+ memory += [user,["role":"assistant","content":t]];memory=Array(memory.suffix(12));return String(t.prefix(fast ? 680 : 1200))}
  }catch{}
  return "ИИ не ответил. Проверь локальный ИИ в разделе «Компоненты»."
  }
@@ -307,6 +366,11 @@ struct Console:View{
  Spacer()
  if let end=pilot.timerEnd{Text(end,style:.timer).monospacedDigit();Button("Отменить"){pilot.run("отмени таймер")}.disabled(pilot.busy)}
  }.foregroundStyle(.secondary)
+ HStack {
+ Toggle("Свободный диалог (20 сек)",isOn:$pilot.conversationMode).controlSize(.small)
+ Spacer()
+ Button("Новый разговор"){pilot.resetDialogue()}.controlSize(.small).disabled(pilot.busy)
+ }.foregroundStyle(.secondary)
  ZStack{
  ForEach(0..<4){i in Circle().stroke(blue.opacity(0.18+0.12*Double(i)),style:StrokeStyle(lineWidth:i==1 ? 7:1,dash:i==2 ? [2,6]:[90,7])).padding(CGFloat(i*10))}
  Circle().fill(blue.opacity(pilot.listening ? 0.26:0.07)).padding(38)
@@ -330,7 +394,7 @@ struct Console:View{
  }
  func send(){if !pilot.input.isEmpty && !pilot.busy{pilot.run(pilot.input);pilot.input=""}}
  var help:String{"""
- Скажи «Джарвис» и команду одной фразой или после ответа дай команду в течение 8 секунд.
+ Скажи «Джарвис» и команду одной фразой или после приветствия дай команду в течение 8 секунд. Для закрытия программы повторяй «Джарвис». В режиме диалога после ответа ИИ можно продолжить разговор в течение 20 секунд без повторного обращения; системные действия требуют слова «Джарвис».
  
  Открой Сафари, Телеграм, Дискорд, Стим, Роблокс, Заметки, настройки, почту, календарь, калькулятор, код, загрузки, документы или Ютуб.
  
@@ -338,10 +402,11 @@ struct Console:View{
  Таймер на 10 минут • Отмени таймер
  Который час • Заряд • Какое сегодня число
  Найди в интернете катки в Хожуве
- Закрой Спотифай • Какая погода сегодня?\n Как работает процессор? (локальный ИИ)
+ Закрой Спотифай • Выйди из Телеграма • Закрой текущую программу (передняя программа, с обычным запросом сохранения)
+ Какая погода сегодня?\n Как работает процессор? (локальный ИИ)
  Перестань слушать
  
- При сетевом распознавании во время прослушивания звук может передаваться Apple. Останови микрофон, когда разговор закончен.
+ Закрытие окна не завершает Jarvis: он остаётся в строке меню. Микрофон включается по твоей команде, может продолжать слушать после закрытия окна; выключи его в меню. Для полного выхода выбери «Выйти из Jarvis». При сетевом распознавании звук может передаваться Apple.
  """}
 }
 @MainActor class Delegate:NSObject,NSApplicationDelegate{
@@ -357,17 +422,21 @@ struct Tray:View {
  @ObservedObject var pilot:Pilot
  @ObservedObject var updates:Updates
  var body:some View {
- Button("Открыть Jarvis 1.2"){openWindow(id:"main");NSApp.activate(ignoringOtherApps:true)}
+ Button("Открыть Jarvis "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")){openWindow(id:"main");NSApp.activate(ignoringOtherApps:true)}
+ Button("Скрыть окно (оставить в фоне)"){NSApp.windows.first(where:{$0.title=="Jarvis" && $0.isVisible})?.orderOut(nil)}
+ Toggle("Свободный диалог",isOn:$pilot.conversationMode)
  Text(pilot.status)
  Button(pilot.listening || pilot.busy ? "Остановить":"Включить микрофон"){
  if pilot.listening || pilot.busy {pilot.stop()}else{pilot.start()}
  }
  Divider()
  if let item=updates.pending {
- Button("Обновить до "+item.version+"…"){updates.install(item)}
+ Button("Обновить до "+item.version+"…"){if pilot.listening || pilot.busy{pilot.stop()};updates.install(item)}.disabled(updates.busy)
  }
- Button("Папка обновлений…"){updates.choose()}
- Button("Проверить обновления"){updates.check(report:true)}
+ Text(updates.status)
+ Button("Настроить GitHub…"){updates.choose()}.disabled(updates.busy)
+ Button("Проверить обновления"){updates.check(report:true)}.disabled(updates.busy)
+ Button("Отключить GitHub"){updates.disableGitHub()}.disabled(updates.busy)
  Divider()
  Button("Выйти из Jarvis"){pilot.stop();NSApp.terminate(nil)}
  }
@@ -376,7 +445,13 @@ struct Tray:View {
  @NSApplicationDelegateAdaptor(Delegate.self) var delegate
  @StateObject private var pilot=Pilot()
  @StateObject private var updates=Updates()
- init(){if CommandLine.arguments.contains("--test"){testParser();testParts();exit(0)}}
+ init(){
+ if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();exit(0)}
+ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--make-icon" {
+  do { try makeJarvisIconSet(URL(fileURLWithPath:CommandLine.arguments[2]));exit(0) }
+  catch { fputs("Icon generation failed\n",stderr);exit(1) }
+ }
+ }
  var body:some Scene{
  Window("Jarvis",id:"main"){Console(pilot:pilot)}.windowResizability(.contentSize).windowStyle(.hiddenTitleBar)
  MenuBarExtra {
