@@ -2,7 +2,7 @@ name: Jarvis platform verification
 on:
   workflow_dispatch:
   push:
-    branches: [release/1.4-b12]
+    branches: [release/1.4-b12, candidate/b13-vision]
     paths: ['Source/**','portable/**','Info.plist','.github/workflows/platform-builds.yml']
 permissions:
   contents: read

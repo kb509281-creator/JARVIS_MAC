@@ -23,7 +23,9 @@ def canonical_app(name:str)->str|None:
 
 def open_app(name:str,open_url=webbrowser.open)->str:
     key=canonical_app(name) or (name if name in LINKS else None)
-    if not key:return "Назови поддерживаемое приложение; произвольные команды не запускаю."
+    if not key:
+        from installed_apps import open_installed
+        return open_installed(name,platform.system())
     if key=="browser":return "Открываю браузер." if open_url(LINKS[key]) else "Не удалось открыть браузер."
     system=platform.system()
     if system=="Linux":

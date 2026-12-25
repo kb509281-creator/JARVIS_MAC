@@ -11,6 +11,7 @@ let aiDir=home.appendingPathComponent("Engine")
 let modelDir=home.appendingPathComponent("Models")
 let runtime="sherpa-onnx-v1.13.8-osx-universal2-shared"
 let profile="vits-piper-ru_RU-dmitri-medium"
+let visionModelName="qwen2.5vl:3b"
 let greeting="На связи, Кирилл."
 let testLine="Добрый день, Кирилл. Голос настроен. Жду команду."
 struct Fault:LocalizedError {
@@ -89,6 +90,7 @@ func renderVoice(_ text:String,dir:URL)async throws->URL{
 @MainActor final class Components:ObservableObject{
  static let shared=Components()
  @Published var voice=fm.fileExists(atPath:voiceDir.appendingPathComponent("sample.wav").path)
+ @Published var vision=fm.fileExists(atPath:home.appendingPathComponent("vision-ready").path)
  @Published var ai=fm.fileExists(atPath:home.appendingPathComponent("ready").path)
  @Published var message=""
  @Published var working=false
@@ -116,10 +118,11 @@ func renderVoice(_ text:String,dir:URL)async throws->URL{
  }
  shutdown();throw Fault("Служба не ответила за 12 секунд.")
  }
- func pull()async throws{
+ func pull(_ model:String="qwen2.5:3b")async throws{
+ guard ["qwen2.5:3b",visionModelName].contains(model) else{throw Fault("Модель не разрешена.")}
  var request=URLRequest(url:URL(string:base+"/api/pull")!,timeoutInterval:1800)
  request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
- request.httpBody=Data(#"{"model":"qwen2.5:3b","stream":true}"#.utf8)
+ request.httpBody=try JSONSerialization.data(withJSONObject:["model":model,"stream":true])
  let (bytes,response)=try await URLSession.shared.bytes(for:request)
  guard (response as? HTTPURLResponse)?.statusCode==200 else{throw Fault("Модель недоступна. Проверь подключение.")}
  for try await line in bytes.lines{
@@ -175,6 +178,16 @@ func renderVoice(_ text:String,dir:URL)async throws->URL{
  }
  }
  }
+ func installVision(){
+ guard !working else{return}
+ guard ai else{message="Сначала установи локальный ИИ.";return}
+ working=true;message="Подготавливаю визуальную модель (около 3,2 ГБ)…"
+ job=Task{
+ defer{working=false;job=nil}
+ do{try await launch();try await pull(visionModelName);try Task.checkCancellation();try Data("ok".utf8).write(to:home.appendingPathComponent("vision-ready"));vision=true;message="Визуальный ИИ установлен. Скажи «посмотри на экран»."}
+ catch{message=Task.isCancelled ? "Загрузка отменена.":"Ошибка установки визуального ИИ: "+error.localizedDescription}
+ }
+ }
  func preview(){
  do{clip=try AVAudioPlayer(contentsOf:voiceDir.appendingPathComponent("sample.wav"));if clip?.play() != true{message="Проверь устройство звука."}}
  catch{message="Не удалось проиграть пример. Переустанови голос."}
@@ -189,6 +202,11 @@ struct Setup:View{
  Text("Выбирай только то, что нужно. Команды и таймер уже работают без загрузок.").fixedSize(horizontal:false,vertical:true)
  row(true,"Дмитрий  •  русский мужской голос","Piper + sherpa-onnx  •  около 100 МБ.\nДо установки ответы будут только текстом.",c.voice)
  row(false,"Локальный ИИ  •  по желанию","Qwen 2.5 3B + движок Ollama  •  около 2,1 ГБ.\nДля свободных вопросов. Оставь 4 ГБ свободного места.",c.ai)
+ VStack(alignment:.leading,spacing:6){
+ HStack{Text("Визуальный ИИ  •  локально").bold();Spacer();if c.vision{Image(systemName:"checkmark.circle.fill")}}
+ Text("Qwen 2.5 VL 3B • около 3,2 ГБ. Один кадр окна по запросу; не отправляется в облако.").font(.caption).foregroundStyle(.secondary)
+ Button(c.vision ? "Переустановить визуальный ИИ":"Установить визуальный ИИ"){c.installVision()}.disabled(c.working || !c.ai)
+ }
  if c.voice{Button("Послушать Дмитрия"){c.preview()}.disabled(c.working)}
  if c.working{HStack{ProgressView().controlSize(.small);Button("Отменить"){c.cancel()}}}
  Text(c.message).foregroundStyle(.white).lineLimit(5).fixedSize(horizontal:false,vertical:true)

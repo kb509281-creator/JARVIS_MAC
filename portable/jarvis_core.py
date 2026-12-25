@@ -52,6 +52,14 @@ def parse(text: str, voice: bool = False) -> Intent:
     raw = re.sub(r"^(?:(?:ну давай|а можешь|можешь|пожалуйста|будь добр|давай)[\s,]+)+", "", raw, flags=re.I)
     raw = re.sub(r"(?<!\w)пожалуйста(?!\w)[\s,]*", "", raw, flags=re.I).strip(" ,")
     n = normalize(raw)
+    if n.startswith(('не открывай ','не закрывай ','не запускай ','не включай ','не отправляй ','как открыть ','как закрыть ','как запустить ','как включить ','как отправить ','что будет если ')):
+        return Intent('chat',raw)
+    if re.match(r'^(?:посмотри|глянь|взгляни|проанализируй) (?:на )?(?:мой |это |текущий )?(?:экран|окно|снимок)\b',n) or n in ('что на экране','что ты видишь','что здесь не так'):
+        return Intent('screen_help',raw)
+    if n in ('который час','сколько времени','сколько сейчас времени','время','скажи время'):
+        return Intent('clock')
+    if n in ('дата','какое сегодня число','какой сегодня день','скажи дату'):
+        return Intent('date')
     direct_tab = re.fullmatch(r"(?:открой|открыть|создай)\s+(?:новую\s+)?вкладку(?:\s+с)?\s+(https?://\S+)", raw, re.I)
     if direct_tab:
         return Intent("tab_open",direct_tab[1])
@@ -99,6 +107,9 @@ def parse(text: str, voice: bool = False) -> Intent:
         return Intent("telegram", (telegram[1] or "").strip())
     if n in ("открой черновик", "открыть черновик"):
         return Intent("open_draft")
+    scoped=re.compile(r'\s+(?:в|из|среди)\s+(?:моих\s+)?(?:любимых\s+(?:песнях|песен|треках|треков)|избранных\s+(?:песнях|песен|треках|треков)|избранного)\b',re.I)
+    named=re.match(r'^(?:включи|вруби|поставь|найди|открой)\s+(?:песню|трек|композицию)\s+(.+)$',scoped.sub('',raw),re.I)
+    if named and scoped.search(raw):return Intent('favorite_track',named[1].strip())
     if any(n.startswith(v+" ") for v in ("открой","включи","найди","покажи","вруби")) and any(v in n for v in ("любимые песни","любимые треки","избранные песни","избранные треки","любимую музыку")):return Intent("favorites")
     m = re.match(r"^(?:найди|подбери|ищи|включи|открой|покажи)\s+(?:в\s+)?(?:apple music|эпл мюзик|епл мюзик|эпл мьюзик|епл мьюзик)\s+(.+)$",raw,re.I|re.S)
     if m:return Intent("music",re.sub(r"^(?:мне\s+|песню\s+|песни\s+|музыку\s+|трек\s+|категорию\s+)+","",m[1],flags=re.I).strip())
@@ -113,10 +124,10 @@ def parse(text: str, voice: bool = False) -> Intent:
         return Intent("search", m[1].strip())
     if re.match(r"^(?:закрой|закрыть|переключись на|перейди на|открой|открыть)\b", n) and ("вкладк" in n or "таб " in n):
         return Intent("tab", n)
-    m = re.fullmatch(r"(?:закрой|выключи|заверши работу|выйди из|закрыть)\b\s*(.*)", n)
+    m = re.fullmatch(r"(?:закрой|закроешь|выключи|заверши работу|выйди из|закрыть|закрий|close|quit)\b\s*(.*)", n)
     if m:
         return Intent("close", m[1].removeprefix("программу ").removeprefix("приложение ").removeprefix("мне "))
-    m = re.fullmatch(r"(?:открой|запусти|открыть|запустить)\b\s*(.*)", n)
+    m = re.fullmatch(r"(?:открой|откроешь|запусти|запустишь|открыть|запустить|відкрий|open|launch)\b\s*(.*)", n)
     if m:
         return Intent("open", m[1].removeprefix("мне ").removeprefix("программу ").removeprefix("приложение "))
     return Intent("chat", raw)
@@ -247,7 +258,7 @@ class Ollama:
     def chat(self, prompt: str, cancel: threading.Event) -> tuple[str,str]:
         instruction="""Ты Jarvis, спокойный точный русскоязычный ассистент. Понимай разговорную речь и сленг. Возвращай JSON с kind (reply или command), answer и command.
 Для разговора kind=reply, answer — короткий ответ, command пустая строка. Для ясной просьбы выполнить действие kind=command, answer пустая, command одна каноническая команда. Не выполняй обсуждения, отрицания и вопросы как именно что-то сделать. Не перепутай приложение или текущий запрос с предыдущим.
-Допустимые команды: открой браузер; открой Telegram; открой ChatGPT; закрой Firefox; закрой вкладку YouTube; закрой первую вкладку; давай поработаем; давай отдохнем; помолчи; открой любимые песни; найди в Apple Music песню НАЗВАНИЕ; новости Украины; диагностика; найди в интернете ЗАПРОС; напомни через 5 минут ТЕКСТ; запиши заметку ТЕКСТ; напиши в Телеграме @username: текст. Не выдумывай адресаты. Если функция не доступна, скажи об этом. Никогда не утверждай, что что-то сделал — инструмент сообщает результат."""
+Допустимые команды: открой браузер; открой Telegram; открой ChatGPT; закрой Firefox; закрой вкладку YouTube; закрой первую вкладку; давай поработаем; давай отдохнем; помолчи; открой любимые песни; найди в Apple Music песню НАЗВАНИЕ; включи трек НАЗВАНИЕ в любимых песнях; который час; дата; посмотри на экран; новости Украины; диагностика; найди в интернете ЗАПРОС; напомни через 5 минут ТЕКСТ; запиши заметку ТЕКСТ; напиши в Телеграме @username: текст. Не выдумывай адресаты. Если функция не доступна, скажи об этом. Никогда не утверждай, что что-то сделал — инструмент сообщает результат."""
         messages=[{"role":"system","content":instruction}]+self.history[-6:]+[{"role":"user","content":prompt[:3000]}]
         schema={"type":"object","properties":{"kind":{"type":"string","enum":["reply","command"]},"answer":{"type":"string"},"command":{"type":"string"}},"required":["kind","answer","command"],"additionalProperties":False}
         req=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=json.dumps({"model":self.model,"messages":messages,"stream":False,"format":schema,"keep_alive":"45s","options":{"num_predict":250,"temperature":0.0,"seed":42}}).encode(),headers={"Content-Type":"application/json"},method="POST")
@@ -355,6 +366,12 @@ class Jarvis:
             return HELP
         if k == "updates":
             return check_and_download(self.state.path.parent,self.open_url)
+        if k == 'clock':return 'Сейчас '+dt.datetime.now().strftime('%H:%M')+'.'
+        if k == 'date':return 'Сегодня '+dt.date.today().strftime('%d.%m.%Y')+'.'
+        if k == 'screen_help':return 'Нажми «Анализ снимка» и выбери снимок только нужного окна. Я не включаю постоянный захват экрана.'
+        if k == 'favorite_track':
+            if self.state.favorite_playlist:return self._open(self.state.favorite_playlist)+f' Найди «{v}» в этом плейлисте и запусти вручную. Не буду подменять любимый трек поиском по каталогу.'
+            return 'Сначала укажи ссылку на любимый плейлист. На Windows/Linux пока нельзя автоматически проверить любимый трек в медиатеке.'
         if k == "diagnostics":
             disk = shutil.disk_usage(Path.home())
             return f"{platform.system()} {platform.release()}, {platform.machine()}. Python {platform.python_version()}. Свободно {disk.free // (1024**3)} ГБ в домашней папке. Режим {self.state.mode}."
@@ -486,18 +503,21 @@ class Jarvis:
                 action="open"
             return self.browser_bridge.execute(action,target or "current",cancel=cancel)
         if k == "open":
+            # Never infer broad commands from one app request; unresolved names can be clarified.
+            if not v or len(v)>100 or re.search(r"\b(?:все|затем|потом)\b| и ",v):return 'Назови одно конкретное приложение.'
             if canonical_app(v) and v not in ("браузер","сафари","safari"):
                 return open_app(v,self.open_url)
             if v in SITES:
                 return self._open(SITES[v])
             return open_app(v,self.open_url)
         if k == "close":
+            if not v or len(v)>100 or re.search(r"\b(?:все|затем|потом)\b| и ",v):return 'Назови одно конкретное приложение. Ничего не закрыл.'
             return close_app(v)
         kind,response=self.ai.chat(v,cancel)
         if cancel.is_set():return ""
         if kind=="command":
             resolved=parse(response)
-            allowed={"open","close","tab","mode","news","diagnostics","music","favorites","note","reminder","search","telegram","whatsapp","discord","notes","reminders","file_search"}
+            allowed={"open","close","tab","mode","news","diagnostics","music","favorites","note","reminder","search","telegram","whatsapp","discord","notes","reminders","file_search","favorite_track","clock","date","screen_help"}
             original=normalize(v)
             if resolved.kind in allowed and not original.startswith(("не ","как ","почему ","что будет если","что произойдет если")):
                 return self.handle(response,cancel)

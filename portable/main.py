@@ -160,11 +160,35 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool, ui_test: 
         active = threading.Thread(target=job, args=(prompt, use_mic, generation, event), daemon=True)
         active.start()
 
+    def vision_job(prompt, file, install, job_id, token):
+        from vision_local import analyze,install as download
+        try:
+            result=download(token) if install else analyze(Path(file),prompt,token)
+            if not token.is_set():results.put((job_id,"",result))
+        except Exception:
+            if not token.is_set():results.put((job_id,"","Не удалось завершить локальный визуальный анализ."))
+
+    def start_vision(prompt='', install=False):
+        nonlocal active,event,generation
+        if active is not None and active.is_alive():
+            append('Jarvis','Дождись завершения запроса или нажми «Стоп».');return
+        if install:
+            if not messagebox.askyesno('Визуальный ИИ','Загрузить бесплатную локальную модель Qwen 2.5 VL (около 3,2 ГБ) через установленный Ollama?'):return
+            filename=''
+        else:
+            filename=filedialog.askopenfilename(title='Выбери один снимок нужного окна',filetypes=[('Изображения','*.png *.jpg *.jpeg *.webp')])
+            if not filename:return
+            if not messagebox.askyesno('Анализ снимка','Передать только выбранное изображение локальному ИИ? Проверь, что на нём нет паролей или личных данных.'):return
+        silence();event=threading.Event();generation+=1;status.set('Локальный визуальный ИИ…' if not install else 'Загрузка модели…')
+        if not install:append('Ты',prompt or 'Проанализируй выбранное окно')
+        active=threading.Thread(target=vision_job,args=(prompt,filename,install,generation,event),daemon=True);active.start()
+
     def send(event_=None):
         prompt = entry.get().strip()
         if prompt:
             entry.delete(0, tk.END)
-            start(prompt)
+            if parse(prompt).kind=="screen_help":start_vision(prompt)
+            else:start(prompt)
 
     def poll():
         nonlocal speech
@@ -224,6 +248,8 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool, ui_test: 
     button(footer,"Браузер",pair_browser).pack(side=tk.LEFT,padx=(0,8))
     button(footer,"Папка поиска",lambda:(lambda p:start("папка поиска "+p) if p else None)(filedialog.askdirectory())).pack(side=tk.LEFT,padx=(0,8))
     button(footer,"Команды",lambda:start("команды")).pack(side=tk.LEFT)
+    button(bottom,"Анализ снимка",start_vision).pack(side=tk.LEFT,padx=(0,8))
+    button(footer,"Визуальный ИИ",lambda:start_vision(install=True)).pack(side=tk.LEFT,padx=(8,0))
     entry.bind("<Return>", send)
     root.protocol("WM_DELETE_WINDOW", quit_)
     root.after(250, poll)

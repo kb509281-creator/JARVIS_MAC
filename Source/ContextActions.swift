@@ -71,7 +71,10 @@ struct WindowContext {
     let text:String
     let nearPointer:String
     let capturedAt:Date
+    let imageJPEG:Data?
+    init(app:String,text:String,nearPointer:String,capturedAt:Date,imageJPEG:Data?=nil){self.app=app;self.text=text;self.nearPointer=nearPointer;self.capturedAt=capturedAt;self.imageJPEG=imageJPEG}
     var fresh:Bool{Date().timeIntervalSince(capturedAt)<45}
+    func withoutImage()->WindowContext{WindowContext(app:app,text:text,nearPointer:nearPointer,capturedAt:capturedAt)}
 }
 enum WindowFault:LocalizedError {
     case noApp,privateApp,permission,noWindow,empty
@@ -89,7 +92,7 @@ func privateWindow(_ bundle:String)->Bool {
     let id=bundle.lowercased()
     return ["telegram","discord","whatsapp","messages","ichat","mail","photos","password","keychain","1password","bitwarden","signal","bank","wallet"].contains{ id.contains($0) }
 }
-@MainActor func captureActiveWindow(_ app:NSRunningApplication?,requestPermission:Bool,searchQuery:String?=nil) async throws ->WindowContext {
+@MainActor func captureActiveWindow(_ app:NSRunningApplication?,requestPermission:Bool,searchQuery:String?=nil,includeImage:Bool=false) async throws ->WindowContext {
     guard let app=app,!app.isTerminated,let id=app.bundleIdentifier else{throw WindowFault.noApp}
     guard !privateWindow(id) else{throw WindowFault.privateApp}
     guard CGPreflightScreenCaptureAccess() else{
@@ -111,8 +114,22 @@ func privateWindow(_ bundle:String)->Bool {
     let filter=SCContentFilter(desktopIndependentWindow:w)
     let img=try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:cfg)
     let result=try await Task.detached(priority:.userInitiated){try ocrWindow(img,pointer:position)}.value
-    guard !result.text.isEmpty else{throw WindowFault.empty}
-    return WindowContext(app:app.localizedName ?? "программа",text:String(redactWindowText(result.text).prefix(6500)),nearPointer:String(redactWindowText(result.near).prefix(700)),capturedAt:Date())
+    let redacted=redactWindowText(result.text)
+    let title=(w.title ?? "").lowercased()
+    let sensitiveTitle=["password","пароль","sign in","log in","вход в аккаунт","bank","банк","wallet","кошелек","private browsing","incognito","инкогнито"].contains{title.contains($0)}
+    // Do not feed even a local image model an obvious credential/private browser view.
+    let safeImage=includeImage && redacted==result.text && !sensitiveTitle
+    let jpeg=safeImage ? boundedVisionJPEG(img):nil
+    guard !redacted.isEmpty || jpeg != nil else{throw WindowFault.empty}
+    return WindowContext(app:app.localizedName ?? "программа",text:String(redacted.prefix(6500)),nearPointer:String(redactWindowText(result.near).prefix(700)),capturedAt:Date(),imageJPEG:jpeg)
+}
+func boundedVisionJPEG(_ image:CGImage)->Data? {
+    let scale=min(1.0,1280.0/Double(max(image.width,image.height)))
+    guard let ctx=CGContext(data:nil,width:max(1,Int(Double(image.width)*scale)),height:max(1,Int(Double(image.height)*scale)),bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue) else{return nil}
+    ctx.interpolationQuality = .high
+    ctx.draw(image,in:CGRect(x:0,y:0,width:CGFloat(ctx.width),height:CGFloat(ctx.height)))
+    guard let small=ctx.makeImage(),let data=NSBitmapImageRep(cgImage:small).representation(using:.jpeg,properties:[.compressionFactor:0.72]),data.count<=2_000_000 else{return nil}
+    return data
 }
 func redactWindowText(_ text:String)->String {
     text.split(separator:"\n",omittingEmptySubsequences:false).map{line in
@@ -182,7 +199,11 @@ func testOCR(){
     let cg=ctx.makeImage()!
     let result=try! ocrText(cg)
     precondition(result.lowercased().contains("jarvis"),result)
-    print("PASS synthetic window OCR")
+    let vision=boundedVisionJPEG(cg)
+    precondition(vision != nil && (vision?.count ?? 0)<2_000_000)
+    let context=WindowContext(app:"Test",text:"safe",nearPointer:"",capturedAt:Date(),imageJPEG:vision)
+    precondition(context.withoutImage().imageJPEG==nil)
+    print("PASS synthetic window OCR, bounded local image and disposal")
 }
 
 // Accessibility editing is opt-in and limited to the exact selected text.
