@@ -23,10 +23,10 @@ func reminderDraft(_ raw:String,now:Date=Date(),calendar:Calendar = .current)->R
         guard n>0,n<=604800/factor,!title.isEmpty else{return nil}
         return .init(title:title,when:.after(n*factor))
     }
-    if let g=groups(#"(?:напомни|напоминай)\s+(?:мне\s+)?(каждый день|ежедневно|завтра|сегодня)\s+в\s+([0-9]{1,2})[:.]([0-9]{2})[\s,:]+(.+)"#),
+    if let g=groups(#"(каждый\s+день|ежедневно|завтра|сегодня)\s+в\s+([0-9]{1,2})[:. ]([0-9]{2})[\s,:]+(.+)"#),
        let h=Int(g[1]),let m=Int(g[2]),(0...23).contains(h),(0...59).contains(m){
         let title=clean(g[3]);guard !title.isEmpty else{return nil}
-        if ["каждый день","ежедневно"].contains(g[0].lowercased()){return .init(title:title,when:.daily(h,m))}
+        if ["каждый день","ежедневно"].contains(normalized(g[0])){return .init(title:title,when:.daily(h,m))}
         let day=g[0].lowercased()=="завтра" ? calendar.date(byAdding:.day,value:1,to:now) : now
         guard let day=day,let due=calendar.date(bySettingHour:h,minute:m,second:0,of:day),due>now else{return nil}
         return .init(title:title,when:.at(due))
@@ -236,7 +236,9 @@ func testProductivity(){
     precondition(parse("Джарвис почему мак тормозит",voice:true) == .diagnose)
     precondition(parse("Джарвис запиши заметку: Привет, мир!",voice:true) == .note("Привет, мир!"))
     precondition(parse("Джарвис напомни через 5 минут позвонить маме",voice:true) == .reminder(ReminderDraft(title:"позвонить маме",when:.after(300))))
-    precondition(parse("Джарвис напоминай каждый день в 09:30 зарядка",voice:true) == .reminder(ReminderDraft(title:"зарядка",when:.daily(9,30))))
+    let dailyTest = "Джарвис напоминай каждый день в 09:30 зарядка"
+    let dailyParsed = parse(dailyTest,voice:true)
+    precondition(dailyParsed == .reminder(ReminderDraft(title:"зарядка",when:.daily(9,30))),"daily route: "+String(describing:dailyParsed)+" draft: "+String(describing:reminderDraft(dailyTest)))
     precondition(reminderDraft("напомни через 0 минут тест")==nil)
     precondition(reminderDraft("напоминай каждый день в 29:99 тест")==nil)
     precondition(reminderTrigger(.daily(9,30)).repeats)
