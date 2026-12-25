@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "JARVIS Browser Bridge",
+  "version": "1.0.0",
+  "description": "Optional local pairing for exact tab commands; never exports browsing history.",
+  "permissions": ["tabs", "storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_title": "JARVIS Browser Bridge", "default_popup": "options.html"},
+  "options_page": "options.html"
+}

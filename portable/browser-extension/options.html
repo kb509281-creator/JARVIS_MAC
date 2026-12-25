@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>JARVIS Browser Bridge</title>
+<style>body{font:14px system-ui;background:#10293b;color:#e0f6ff;padding:18px;min-width:300px}input{width:95%;padding:8px;margin:6px 0}button{padding:7px;margin:5px 2px}small{color:#8edcf0}</style></head>
+<body><h2>JARVIS • Browser Bridge</h2><p>Вставь одноразовый код подключения из настроек Jarvis. Код хранится только до закрытия браузера.</p>
+<input id="code" type="password" placeholder="порт:код" autocomplete="off" spellcheck="false">
+<button id="pair">Подключить</button><button id="unpair">Отключить</button>
+<p id="status" role="status"></p><small>Расширение управляет вкладками в последнем активном обычном окне браузера. Заголовки, адреса и история не передаются в Jarvis. Закреплённые, внутренние и приватные вкладки не закрываются.</small>
+<script src="options.js"></script></body></html>
