@@ -46,6 +46,18 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Compile Safari scripts without running or accessing browser data
+        run: |
+          python3 - <<'PYTHON'
+          import pathlib, re, os
+          source=pathlib.Path("Source/BrowserTabs.swift").read_text()
+          for name in ("safariOpenScript","safariCloseScript"):
+              script=re.search(r'let '+name+r'="""\n(.*?)\n"""',source,re.S)
+              assert script, name
+              pathlib.Path(os.environ["RUNNER_TEMP"],name+".applescript").write_text(script.group(1))
+          PYTHON
+          /usr/bin/osacompile -o "$RUNNER_TEMP/safariOpen.scpt" "$RUNNER_TEMP/safariOpenScript.applescript"
+          /usr/bin/osacompile -o "$RUNNER_TEMP/safariClose.scpt" "$RUNNER_TEMP/safariCloseScript.applescript"
       - name: Build and verify native application
         run: |
           mkdir -p dist/Jarvis.app/Contents/{MacOS,Resources}

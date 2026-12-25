@@ -15,6 +15,7 @@ from platform_adapter import open_app,close_app,canonical_app
 from portable_update import check_and_download
 from web_reference import fetch as fetch_reference
 from fast_intent import predict as fast_intent
+from timer_intent import timer_intent
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
@@ -31,6 +32,7 @@ HELP = """Открой браузер / Ютуб; найди в интернет
 Напиши в Телеграме @username: текст; или «напиши в Телеграме», затем получатель и текст.
 Новости Украины; найди музыку для работы (каталог Apple Music); диагностика; стоп.
 Узнай в интернете ТЕМА — справка из Википедии со ссылками.
+Таймер на 5 минут; сколько осталось на таймере; отмени таймер.
 Обычный вопрос тоже можно задать без слова «вопрос» (локальный Ollama)."""
 
 @dataclass(frozen=True)
@@ -52,9 +54,11 @@ def parse(text: str, voice: bool = False) -> Intent:
     if stripped is None:
         return Intent("ignore")
     raw = stripped
-    raw = re.sub(r"^(?:(?:ну давай|а можешь|можешь|пожалуйста|будь добр|давай)[\s,]+)+", "", raw, flags=re.I)
-    raw = re.sub(r"(?<!\w)пожалуйста(?!\w)[\s,]*", "", raw, flags=re.I).strip(" ,")
+    raw = re.sub(r"^(?:(?:ну давай|а можешь ли ты|можешь ли ты|не мог бы ты|мог бы ты|а можешь|можешь|пожалуйста|будь добр|будь другом|будь ласка|плиз|давай)[\s,]+)+", "", raw, flags=re.I)
+    # Courtesy words are stripped only from app/tab commands, not note/message/track payloads.
+    raw = re.sub(r"^(открой|закрой|запусти|переключись на|перейди на)[\s,]+(?:пожалуйста|плиз|будь ласка)[\s,]+",r"\1 ",raw,flags=re.I).strip(" ,")
     n = normalize(raw)
+    if n.startswith(("открой ","закрой ","запусти ","переключись на ","перейди на ","откроешь ","закроешь ")):n=re.sub(r" (?:пожалуйста|плиз|будь ласка)$","",n)
     if n.startswith(('не открывай ','не закрывай ','не запускай ','не включай ','не отправляй ','как открыть ','как закрыть ','как запустить ','как включить ','как отправить ','что будет если ')):
         return Intent('chat',raw)
     if re.match(r'^(?:посмотри|глянь|взгляни|проанализируй) (?:на )?(?:мой |это |текущий )?(?:экран|окно|снимок)\b',n) or n in ('что на экране','что ты видишь','что здесь не так','посмотри что я делаю не так','подскажи где я ошибся на экране','посмотри и подскажи что не так','проверь что я делаю на экране'):
@@ -63,12 +67,18 @@ def parse(text: str, voice: bool = False) -> Intent:
         return Intent('clock')
     if n in ('дата','какое сегодня число','какой сегодня день','скажи дату'):
         return Intent('date')
-    direct_tab = re.fullmatch(r"(?:открой|открыть|создай)\s+(?:новую\s+)?вкладку(?:\s+с)?\s+(https?://\S+)", raw, re.I)
+    direct_tab = re.fullmatch(r"(?:(?:открой|открыть|создай|відкрий)\s+(?:новую\s+|нову\s+)?вкладку(?:\s+с)?|open\s+(?:a\s+)?(?:new\s+)?tab(?:\s+with)?)\s+(https?://\S+)", raw, re.I)
     if direct_tab:
         return Intent("tab_open",direct_tab[1])
+    named_tab=re.fullmatch(r"(?:открой новую вкладку|создай новую вкладку|відкрий нову вкладку|open a new tab|open new tab) (?:с |with )?(.+)",n)
+    if named_tab:
+        site={"youtube":"https://www.youtube.com/","ютуб":"https://www.youtube.com/","github":"https://github.com/","гитхаб":"https://github.com/","goit":"https://edu.goit.global/","гоит":"https://edu.goit.global/","google docs":"https://docs.google.com/","гугл докс":"https://docs.google.com/","netflix":"https://www.netflix.com/","нетфликс":"https://www.netflix.com/"}.get(named_tab[1])
+        return Intent("tab_open",site) if site else Intent("tab_clarify")
     favorite_link = re.fullmatch(r"(?:запомни|укажи)\s+любимые песни\s+(https://\S+)",raw,re.I)
     if favorite_link:
         return Intent("favorite_link",favorite_link[1])
+    timer=timer_intent(raw)
+    if timer:return Intent(*timer)
     if n in ("", "привет", "ты тут", "ты здесь"):
         return Intent("hello")
     if n in ("стоп", "остановись", "отмена", "перестань", "не надо", "отмени", "перестань слушать"):
@@ -80,9 +90,9 @@ def parse(text: str, voice: bool = False) -> Intent:
         return Intent("diagnostics")
     if n in ("новости", "новости украины", "что нового в украине", "какие сегодня новости", "новости сегодня", "расскажи новости украины", "последние новости украины", "какие новости в украине"):
         return Intent("news")
-    if n in ("поработаем","по работаем","начинаем работать","режим работы","пора работать"):return Intent("mode","work")
-    if n in ("отдохнем","отдохнуть","расслабимся","отдыхать","режим отдыха"):return Intent("mode","rest")
-    if n in ("помолчи","усни","режим сна","режим тишины"):return Intent("mode","quiet")
+    if n in ("поработаем","по работаем","начинаем работать","режим работы","пора работать","начнем работать","начнем работу","рабочий режим","перейди в рабочий режим","время работать","до роботи","режим роботи","work mode"):return Intent("mode","work")
+    if n in ("отдохнем","отдохнуть","расслабимся","отдыхать","режим отдыха","время отдыхать","пора отдыхать","перейди в режим отдыха","режим відпочинку","відпочиньмо","rest mode"):return Intent("mode","rest")
+    if n in ("помолчи","усни","режим сна","режим тишины","перейди в режим сна","переходи в тихий режим","тихий режим","замовкни","режим тиші","quiet mode"):return Intent("mode","quiet")
     m = re.fullmatch(r"(?:включи |установи |переключи на )?режим (.+)", n) or re.fullmatch(r"(тихий|рабочий) режим", n)
     if m and m[1] in MODES:
         return Intent("mode", MODES[m[1]])
@@ -127,8 +137,12 @@ def parse(text: str, voice: bool = False) -> Intent:
     m = re.match(r"^(?:найди в интернете|загугли|найди)\s+(.+)$", raw, flags=re.I | re.S)
     if m:
         return Intent("search", m[1].strip())
-    if re.match(r"^(?:закрой|закрыть|переключись на|перейди на|открой|открыть)\b", n) and ("вкладк" in n or "таб " in n):
-        return Intent("tab", n)
+    tab=re.fullmatch(r"(закрой|закрыть|убери|закрий|close|переключись на|перейди на|перемкнись на|перейди до|вернись на|покажи|switch to|activate|открой|открыть)\s+(.+)",n)
+    if tab and ("вкладк" in n or re.search(r"\b(?:таб|tab)\b",n)):
+        if re.search(r"\b(?:и|та|and|затем|потом|все|усі|all)\b",tab[2]):
+            return Intent("tab_clarify")
+        verb="закрой" if tab[1] in ("закрой","закрыть","убери","закрий","close") else "переключись на"
+        return Intent("tab",verb+" "+tab[2])
     m = re.fullmatch(r"(?:закрой ка|мне бы закрыть|мне нужно закрыть|закрий додаток|заверши застосунок|закрой|закроешь|выруби|выключи|заверши работу|выйди из|закрыть|закрий|close|quit)\b\s*(.*)", n)
     if m:
         return Intent("close", m[1].removeprefix("программу ").removeprefix("приложение ").removeprefix("мне ").removeprefix("додаток ").removeprefix("застосунок "))
@@ -300,6 +314,8 @@ class Jarvis:
         self.pending_service="telegram"
         self.last_url: str | None = None
         self.browser_bridge = None
+        self.timer_deadline: float | None = None
+        self.timer_lock=threading.Lock()
 
     def stop(self):
         self.pending_recipient = None
@@ -336,7 +352,16 @@ class Jarvis:
                     next_due=tomorrow.replace(hour=r["daily"][0],minute=r["daily"][1],second=0,microsecond=0).timestamp()
                     self.state.reminders.append(dict(r,due=next_due))
             self.state.save()
-        return [r["text"] for r in ready]
+        out=[r["text"] for r in ready]
+        if self.pop_timer():out.append("Время вышло!")
+        return out
+
+    def pop_timer(self) -> bool:
+        with self.timer_lock:
+            if self.timer_deadline is not None and time.monotonic()>=self.timer_deadline:
+                self.timer_deadline=None
+                return True
+            return False
 
     def _open(self, url: str) -> str:
         self.last_url = url
@@ -373,6 +398,19 @@ class Jarvis:
             return HELP
         if k == "updates":
             return check_and_download(self.state.path.parent,self.open_url)
+        if k == "timer_invalid":return "Задай таймер от одной секунды до 24 часов, например «таймер на 5 минут»."
+        if k in {"timer","timer_cancel","timer_status"}:
+            with self.timer_lock:
+                if k=="timer":
+                    seconds=int(v)
+                    self.timer_deadline=time.monotonic()+seconds
+                    return f"Таймер запущен на {seconds} сек. Оповещу в запущенном Jarvis."
+                if k=="timer_cancel":
+                    self.timer_deadline=None
+                    return "Таймер отменён."
+                if self.timer_deadline is None:return "Нет активного таймера."
+                seconds=max(0,int(self.timer_deadline-time.monotonic()+0.999))
+                return f"Осталось {seconds//60} мин {seconds%60} сек."
         if k == 'clock':return 'Сейчас '+dt.datetime.now().strftime('%H:%M')+'.'
         if k == 'date':return 'Сегодня '+dt.date.today().strftime('%d.%m.%Y')+'.'
         if k == 'screen_help':return 'Нажми «Анализ снимка» и выбери снимок только нужного окна. Я не включаю постоянный захват экрана.'
@@ -499,12 +537,15 @@ class Jarvis:
             return self.browser_bridge.execute("open",v,cancel=cancel)
         if k == "news":
             return fetch_news(cancel)
+        if k == "tab_clarify":return "Назови одну вкладку: сайт, заголовок, номер или точный HTTP(S)-адрес."
         if k == "tab":
             action = "close" if v.startswith(("закрой", "закрыть")) else "activate"
             target = re.sub(r"^(?:закрой|закрыть|переключись на|перейди на|открой|открыть)\s+", "", v).strip()
-            target = re.sub(r"^(?:мне\s+)?вкладк[ауи]\s+(?:с\s+)?", "", target).strip()
-            target = re.sub(r"\s+вкладк[ауи]$", "", target).strip()
+            target = re.sub(r"^(?:мне\s+)?(?:вкладк[ауие]|tab|таб)\s+(?:с\s+)?", "", target).strip()
+            target = re.sub(r"\s+(?:вкладк[ауие]|tab|таб)$", "", target).strip()
             target = re.sub(r"\s+(?:в safari|в сафари|в chrome|в хроме|в браузере|в edge)$", "", target).strip()
+            if target in {"","вкладка","вкладку","вкладке","вкладки","tab","таб","новую вкладку"}:
+                return "Назови сайт, заголовок или номер вкладки. Для активной скажи «текущую вкладку»."
             if self.browser_bridge is None:
                 return "Сначала подключи расширение Jarvis Browser Bridge через кнопку «Браузер»."
             if v.startswith(("открой","открыть")) and target.startswith(("https://","http://")):

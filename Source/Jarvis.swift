@@ -13,7 +13,7 @@ var links:[String:String] {
 let apps = ["спотифай":"com.spotify.client","споти фай":"com.spotify.client","spotify":"com.spotify.client","хром":"com.google.Chrome","гугл хром":"com.google.Chrome","телега":"ru.keepcoder.Telegram","слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
 let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
 enum Action:Equatable {
- case favoriteMusic(Bool),musicTrack(String),favoriteTrack(String),openBrowserQuery(String),whatsappMessage(String,String),musicLibrary(String),rewriteSelection(String),todayNews,beginMessage(MessengerKind,String),openBrowserTab(String),closeBrowserTab(String),relaxMode,workMode,quietMode,diagnose,note(String),listNotes,reminder(ReminderDraft),listReminders,fileSearch(String),research(String),publicReference(String),editSelection(String),polishSelection,musicSearch(String), currentApp, runningApps, screenHelp(String), discordMessage(String,String), messageHelp, calendar(CalendarDraft), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, capabilities, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+ case favoriteMusic(Bool),musicTrack(String),favoriteTrack(String),openBrowserQuery(String),whatsappMessage(String,String),musicLibrary(String),rewriteSelection(String),todayNews,beginMessage(MessengerKind,String),openBrowserTab(String),closeBrowserTab(String),activateBrowserTab(String),relaxMode,workMode,quietMode,diagnose,note(String),listNotes,reminder(ReminderDraft),listReminders,fileSearch(String),research(String),publicReference(String),editSelection(String),polishSelection,musicSearch(String), currentApp, runningApps, screenHelp(String), discordMessage(String,String), messageHelp, calendar(CalendarDraft), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,timerStatus,ignore, hello, capabilities, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
 }
 func commandBody(_ input:String, voice:Bool)->String? {
  let words=normalized(input).split(separator:" ").map(String.init)
@@ -27,19 +27,23 @@ func commandBody(_ input:String, voice:Bool)->String? {
  if voice && start==0{return nil}
  var s=words.dropFirst(start).joined(separator:" ")
  // Remove polite wrappers only at the command boundary, never from its payload.
- let polite=["пожалуйста ","можешь пожалуйста ","можешь ","мог бы ","будь добр ","давай ","ну давай ","а можешь ","а теперь "]
+ let polite=["пожалуйста ","можешь пожалуйста ","можешь ","мог бы ","будь добр ","давай ","ну давай ","а можешь ","а теперь ","не мог бы ты ","мог бы ты ","можешь ли ты ","а можешь ли ты ","будь другом ","будь ласка ","плиз "]
  while let p=polite.first(where:{s.hasPrefix($0)}){s=String(s.dropFirst(p.count))}
- if s.hasSuffix(" пожалуйста"){s=String(s.dropLast(" пожалуйста".count))}
+ for tail in [" пожалуйста"," плиз"," будь ласка"] where s.hasSuffix(tail){s=String(s.dropLast(tail.count));break}
  return s
 }
 func parse(_ input:String, voice:Bool)->Action {
  guard var s=commandBody(input,voice:voice) else{return .ignore}
+ // A fully quoted utterance is an example, not a command; quoted target names remain valid.
+ if input.range(of:#"(?i)^\s*(?:(?:эй|слушай|привет|ну)[\s,]+)?(?:(?:джарвис|jarvis)[\s,:!]+)?[«“\"]"#,options:.regularExpression) != nil{return .question(s)}
+ if s.hasPrefix("вопрос "){return .question(String(s.dropFirst("вопрос ".count)))}
  // A question about commands is not permission to execute one.
  for p in ["вопрос ","скажи мне ","скажи ","подскажи "] where s.hasPrefix(p){
  s=String(s.dropFirst(p.count))
  if applicationCommand(s,closing:true) != nil || applicationCommand(s,closing:false) != nil{return .question(s)}
  break
  }
+ if let timer=timerIntent(s,raw:input){return timer}
  if let topic=publicReferenceIntent(s){return .publicReference(topic)}
  if let action=newsIntent(s){return action}
  if let action=browserIntent(s,raw:input){return action}
@@ -89,6 +93,7 @@ func parse(_ input:String, voice:Bool)->Action {
 }
 func testParser(){
  testPublicReference()
+ testTimerIntent()
  precondition(fastIntent("проведи диагностику системы")=="diagnostics")
  precondition(fastIntent("что ты умеешь в фотошопе")==nil)
  precondition(fastIntent("текущую дату запомни")==nil)
@@ -392,6 +397,7 @@ func readTool(_ path:String,_ args:[String])->String {
  case .whatsappMessage(let nick,let text):return prepareMessenger(.whatsapp,nick,text)
  case .openBrowserTab(let site):return await openSafariTab(site)
  case .closeBrowserTab(let site):return await closeSafariTab(site)
+ case .activateBrowserTab(let site):return await activateSafariTab(site)
  case .relaxMode:return await activateRelax()
  case .workMode:return activateWork()
  case .quietMode:goQuiet();return ""
@@ -418,6 +424,7 @@ func readTool(_ path:String,_ args:[String])->String {
   return "Открываю исходники Jarvis."
  case .unrecognized(let phrase):return await chat(phrase,permitsActions:false,requestID:active)
  case .cancelTimer:countdown?.cancel();timerEnd=nil;return "Таймер отменён."
+ case .timerStatus:guard let end=timerEnd else{return "Нет активного таймера."};let seconds=max(0,Int(ceil(end.timeIntervalSinceNow)));return "Осталось "+String(seconds/60)+" мин "+String(seconds%60)+" сек."
  case .timer(let seconds):
  countdown?.cancel();timerEnd=Date().addingTimeInterval(Double(seconds))
  countdown=Task{
@@ -612,20 +619,12 @@ func readTool(_ path:String,_ args:[String])->String {
   result=conciseAnswer(String(plan.answer.prefix(fast ? 900 : 1800)),q)
   if result.isEmpty{result="Уточни, пожалуйста, что ты имеешь в виду."}
  }else if let a=plan.action(){
-  if explicitInformationQuestion(q) && !readOnlyIntent(a){if case .close = a{result="Активную программу можно закрыть сочетанием Command Q. Если нужно закрыть конкретную, назови её."}else{result="Я не буду выполнять действие без прямой просьбы. Могу объяснить, как сделать это вручную."}}
-  else if !permitsActions && !readOnlyIntent(a){result="Для этого действия обратись ко мне: «Джарвис, "+plan.command+"»."}
-  else if case .screenHelp(let question)=a {result=await lookAtWindow(question,target:selectedApp,requestID:requestID)}
-  else if case .editSelection(let replacement)=a {result=await editSelection(replacement,target:selectedApp,requestID:requestID)}
-  else if a == .polishSelection {result=await editSelection(nil,target:selectedApp,requestID:requestID)}
-  else if case .rewriteSelection(let style)=a {result=await editSelection(nil,target:selectedApp,requestID:requestID,style:style)}
-  else if case .close(let name)=a, !clearCloseRequest(q,name){result="Какую именно программу закрыть?"}
-  else if case .close = a{result=await perform(a)}
-  else if case .message = a{result=await perform(a)}
-  else if case .discordMessage = a{result=await perform(a)}
-  else if case .whatsappMessage = a{result=await perform(a)}
-  else if case .calendar = a{result=await perform(a)}
-  else if !ordinaryIntent(a) && !approveInferredAction(plan.command){result="Отменено."}
-  else{
+  if explicitInformationQuestion(q){if case .close = a{result="Активную программу можно закрыть сочетанием Command Q. Если нужно закрыть конкретную, назови её."}else{result="Я не буду выполнять действие без прямой просьбы. Могу объяснить, как сделать это вручную."}}
+  else if !readOnlyIntent(a) {
+   // Direct deterministic phrases still execute immediately. A model-proposed action is not permission.
+   // Preserve the model's canonical interpretation, but let the user issue that concrete command.
+   result="Правильно понял: «Джарвис, "+plan.command+"»? Если да, скажи эту команду."
+  } else {
    guard active==requestID else{return ""}
    result=await perform(a)
   }

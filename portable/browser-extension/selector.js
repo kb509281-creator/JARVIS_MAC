@@ -32,7 +32,13 @@
       return match ? {status: "ok", tab: match} : {status: "not_found"};
     }
     if (!n || ["все", "all", "вкладку", "вкладки", "tab", "tabs"].includes(n)) return {status: "unsupported"};
-    n = ({ "ютуб": "youtube", "ютюб": "youtube", "гугл": "google", "телеграм": "telegram", "телега": "telegram", "гитхаб": "github", "чат джипити": "chatgpt" })[n] || n;
+    n = ({ "ютуб": "youtube", "ютюб": "youtube", "гугл": "google", "телеграм": "telegram", "телега": "telegram", "гитхаб": "github", "чат джипити": "chatgpt", "чат гпт": "chatgpt", "гугл докс":"google docs", "гугл документы":"google docs", "гоит":"goit", "го айти":"goit", "нетфликс":"netflix" })[n] || n;
+    // Known sites must match the actual host, never a lookalike or a page title.
+    const knownHosts = {"youtube":["youtube.com","www.youtube.com","m.youtube.com","youtu.be"],"google":["google.com","www.google.com","google.pl","www.google.pl"],"github":["github.com","www.github.com"],"chatgpt":["chatgpt.com","www.chatgpt.com"],"google docs":["docs.google.com","drive.google.com"],"goit":["edu.goit.global","www.edu.goit.global"],"netflix":["netflix.com","www.netflix.com"],"telegram":["web.telegram.org","telegram.org","t.me"]};
+    if (knownHosts[n]) {
+      const match=tabs.filter(t=>{try {const u=new URL(t.url);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password&&knownHosts[n].includes(u.hostname.toLowerCase());}catch(_){return false;}});
+      return match.length===1 ? {status:"ok",tab:match[0]} : {status:match.length?"ambiguous":"not_found"};
+    }
     const names = tabs.map(tab => {
       let host = "", first = "";
       try {

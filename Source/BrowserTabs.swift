@@ -22,21 +22,26 @@ func browserSite(_ body:String)->String?{
 }
 func browserIntent(_ n:String,raw:String?=nil)->Action?{
     if n.hasPrefix("не ") || explicitInformationQuestion(n) || [" и закрой "," и открой "," затем "," потом "].contains(where:n.contains){return nil}
-    let close=["закрой","закрыть","убери","закрывай","заверши"]
+    let close=["закрой","закрыть","убери","закрывай","заверши","закрий","close"]
+    let activate=["переключись на","перейди на","покажи","вернись на","перейди до","перемкнись на","switch to","activate"]
     let open=["открой","открыть","запусти","перейди","откроешь"]
-    if close.contains(where:{n==$0||n.hasPrefix($0+" ")}) && (n.contains("вкладк") || n.contains("таб ")) {
+    let closing=close.contains(where:{n==$0||n.hasPrefix($0+" ")})
+    let switching=activate.contains(where:{n==$0||n.hasPrefix($0+" ")})
+    if (closing || switching) && (n.contains("вкладк") || n.contains("таб ") || n.contains("tab ")) {
+        if n.contains(" и ") || n.contains(" та ") || n.contains(" and ") || n.contains("все вкладки") || n.contains("усі вкладки"){return .clarify("Назови одну конкретную вкладку.")}
+        func route(_ key:String)->Action{closing ? .closeBrowserTab(key):.activateBrowserTab(key)}
         let ordinals=["первую":1,"первая":1,"вторую":2,"вторая":2,"третью":3,"третья":3,"четвертую":4,"четвертая":4,"пятую":5,"пятая":5,"шестую":6,"седьмую":7,"восьмую":8,"девятую":9,"десятую":10]
         let words=n.split(separator:" ").map(String.init)
         var ordinal=words.compactMap{ordinals[$0]}.first
         if ordinal==nil,let i=words.firstIndex(of:"номер"),i+1<words.count{ordinal=Int(words[i+1])}
         let site=browserSite(n)
-        if let number=ordinal,(1...100).contains(number){return .closeBrowserTab("index:"+String(number)+":"+(site ?? ""))}
-        if n.contains("последн") || n.contains("которую ты открыл") || n.contains("которую открыл"){return .closeBrowserTab(site.map{"last:"+$0} ?? "last")}
-        if let site=site{return .closeBrowserTab(site)}
-        if n.contains("текущ") || n.contains("активн") || n.contains("эту вкладк"){return .closeBrowserTab("current")}
-        let ignored=Set(["закрой","закрыть","убери","закрывай","заверши","вкладку","вкладка","вкладке","мне","там","с","в","сафари","safari","пожалуйста","сайта","сайт","которую","который"])
+        if let number=ordinal,(1...100).contains(number){return route("index:"+String(number)+":"+(site ?? ""))}
+        if n.contains("последн") || n.contains("которую ты открыл") || n.contains("которую открыл"){return route(site.map{"last:"+$0} ?? "last")}
+        if let site=site{return route(site)}
+        if n.contains("текущ") || n.contains("активн") || n.contains("эту вкладк") || n.contains("current tab"){return route("current")}
+        let ignored=Set(["закрой","закрыть","убери","закрывай","заверши","закрий","close","переключись","перейди","покажи","вернись","перемкнись","switch","to","activate","до","на","tab","вкладку","вкладка","вкладке","мне","там","с","в","сафари","safari","пожалуйста","сайта","сайт","которую","который"])
         let title=words.filter{!ignored.contains($0)}.joined(separator:" ")
-        if title.count>=3,title.count<=100{return .closeBrowserTab("title:"+title)}
+        if title.count>=3,title.count<=100{return route("title:"+title)}
         return .clarify("Какую вкладку Safari закрыть? Назови сайт, заголовок или номер вкладки.")
     }
     if open.contains(where:{n==$0||n.hasPrefix($0+" ")}),let site=browserSite(n),
@@ -98,7 +103,9 @@ on run argv
     set trackURL to item 2 of argv
     set targetTitle to item 3 of argv
     set ordinal to item 4 of argv as integer
-    set hostList to items 5 thru -1 of argv
+    set operation to item 5 of argv
+    if operation is not "close" and operation is not "activate" then return "UNSUPPORTED"
+    set hostList to items 6 thru -1 of argv
     tell application id "com.apple.Safari"
         if (count of windows) is 0 then return "NOT_FOUND"
         if ordinal is not 0 then
@@ -108,6 +115,12 @@ on run argv
             set t to tab ordinal of w
             if (item 1 of hostList) is not "" and not my matchesSite(URL of t, hostList) then return "CHANGED"
             if targetTitle is not "" and (name of t does not contain targetTitle) then return "CHANGED"
+            if operation is "activate" then
+                set current tab of w to t
+                set index of w to 1
+                activate
+                return "OK"
+            end if
             if (count tabs of w) is 1 then
                 tell w to make new tab at end of tabs with properties {URL:"about:blank"}
             end if
@@ -133,10 +146,13 @@ on run argv
         end repeat
         set selectedEntry to missing value
         if trackWindow is not 0 then
-            if (count of scopedMatches) is 1 then
-                set selectedEntry to item 1 of scopedMatches
-            else if (count of scopedMatches) > 1 then
+            -- "Last opened by Jarvis" is the recorded exact URL, not a random tab on the same host.
+            if (count of exactMatches) is 1 then
+                set selectedEntry to item 1 of exactMatches
+            else if (count of exactMatches) > 1 then
                 return "AMBIGUOUS"
+            else if (count of scopedMatches) > 0 then
+                return "CHANGED"
             else
                 return "NOT_FOUND"
             end if
@@ -154,6 +170,12 @@ on run argv
         set targetTab to tab selectedIndex of window id selectedWindow
         if (item 1 of hostList) is not "" and not my matchesSite(URL of targetTab, hostList) then return "CHANGED"
         if targetTitle is not "" and name of targetTab does not contain targetTitle then return "CHANGED"
+        if operation is "activate" then
+            set current tab of window id selectedWindow to targetTab
+            set index of window id selectedWindow to 1
+            activate
+            return "OK"
+        end if
         if (count tabs of window id selectedWindow) is 1 then
             -- Do not close the whole Safari window as a side effect.
             tell window id selectedWindow to make new tab at end of tabs with properties {URL:"about:blank"}
@@ -186,12 +208,15 @@ end run
     }
     return "Не удалось открыть Safari."
 }
-@MainActor func closeSafariTab(_ target:String) async ->String{
+@MainActor func closeSafariTab(_ target:String) async ->String{return await operateSafariTab(target,closing:true)}
+@MainActor func activateSafariTab(_ target:String) async ->String{return await operateSafariTab(target,closing:false)}
+@MainActor private func operateSafariTab(_ target:String,closing:Bool) async ->String{
     guard !NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.Safari").isEmpty else{return "Safari не запущен."}
     let parts=target.split(separator:":",omittingEmptySubsequences:false).map(String.init)
     let isLast=parts.first=="last"
     let recordKey=isLast ? "jarvis.lastSafariTab":"jarvis.safariTab."+target
     let record=isLast ? UserDefaults.standard.data(forKey:recordKey).flatMap{try? JSONDecoder().decode(BrowserTabRecord.self,from:$0)}:nil
+    if isLast && record==nil{return "Не нашёл вкладку, которую я открывал последней. Назови сайт или номер."}
     let key:String?=isLast ? (parts.count>1 ? parts[1]:record?.site):parts.first=="index" ? (parts.count>2 && !parts[2].isEmpty ? parts[2]:nil):browserSites[target] != nil ? target:nil
     let title=parts.first=="title" && parts.count==2 ? parts[1]:""
     let ordinal=parts.first=="index" && parts.count>=2 ? (Int(parts[1]) ?? 0):target=="current" ? -1:0
@@ -200,19 +225,23 @@ end run
     if isLast,key=="custom",let record=record,let url=validBrowserURL(record.url),let host=url.host{site=BrowserSite(name:host,url:record.url,hosts:[host])}
     guard site != nil || !title.isEmpty || ordinal != 0 else{return "Назови сайт: например, «закрой вкладку YouTube»."}
     let display=site?.name ?? (!title.isEmpty ? title:ordinal == -1 ? "текущую":String(ordinal))
-    let result=await Task.detached{readTool("/usr/bin/osascript",["-e",safariCloseScript,String(record?.windowID ?? 0),record?.url ?? "",title,String(ordinal)]+(site?.hosts ?? [""]))}.value
+    let result=await Task.detached{readTool("/usr/bin/osascript",["-e",safariCloseScript,String(record?.windowID ?? 0),record?.url ?? "",title,String(ordinal),closing ? "close":"activate"]+(site?.hosts ?? [""]))}.value
     switch result{
     case "OK":
+        if !closing{return "Переключил вкладку "+display+" в Safari."}
         if let key=key{UserDefaults.standard.removeObject(forKey:"jarvis.safariTab."+key)}
         if let data=UserDefaults.standard.data(forKey:"jarvis.lastSafariTab"),let last=try? JSONDecoder().decode(BrowserTabRecord.self,from:data),last.site==key{UserDefaults.standard.removeObject(forKey:"jarvis.lastSafariTab")}
         return "Закрыл вкладку "+display+". Safari оставил открытым."
-    case "AMBIGUOUS":return "В Safari несколько вкладок "+display+". Не буду закрывать случайную; выбери нужную вручную."
+    case "AMBIGUOUS":return "В Safari несколько вкладок "+display+". Не буду выбирать случайную; укажи точный номер или заголовок."
     case "NOT_FOUND":return "Не нашёл вкладку "+display+" в нужном окне."
-    case "CHANGED":return "Вкладка успела измениться. Ничего не закрыл."
+    case "CHANGED":return "Вкладка успела измениться. Ничего не изменил."
     default:return "Нет доступа к управлению вкладками Safari. Разреши Jarvis автоматизацию Safari в настройках macOS."
     }
 }
 func testBrowserTabs(){
+    precondition(parse("Джарвис переключись на вкладку YouTube",voice:true) == .activateBrowserTab("youtube"))
+    precondition(parse("Джарвис перейди на вторую вкладку",voice:true) == .activateBrowserTab("index:2:"))
+    precondition(parse("Джарвис покажи вкладку с расписанием",voice:true) == .activateBrowserTab("title:расписанием"))
     precondition(parse("Джарвис открой YouTube в Safari",voice:true) == .openBrowserTab("youtube"))
     precondition(parse("Джарвис закрой вкладку YouTube последнюю которую ты открыл",voice:true) == .closeBrowserTab("last:youtube"))
     precondition(parse("Джарвис закрой вкладку Google Docs",voice:true) == .closeBrowserTab("docs"))

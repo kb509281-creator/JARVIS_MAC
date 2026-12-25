@@ -215,6 +215,9 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool, ui_test: 
                 status.set("Готов • " + jarvis.state.mode)
         except queue.Empty:
             pass
+        if jarvis.pop_timer():
+            append("Таймер", "Время вышло!")
+            if jarvis.state.mode != "quiet":root.bell()
         if active is None or not active.is_alive():
             try:
                 for reminder in jarvis.tick():
@@ -279,7 +282,7 @@ def main():
     if args.intent_check is not None:
         print(json.dumps({"kind":parse(args.intent_check).kind},ensure_ascii=False));return
     if args.self_test:
-        checks = [("Джарвис, новости Украины", "news"), ("Джарвис, почему небо голубое?", "chat"), ("открой браузер", "open"), ("режим работы", "mode"), ("стоп", "stop")]
+        checks = [("Джарвис, новости Украины", "news"), ("Джарвис, почему небо голубое?", "chat"), ("открой браузер", "open"), ("режим работы", "mode"), ("стоп", "stop"), ("таймер на 5 минут", "timer"), ("отмени таймер", "timer_cancel")]
         if not all(parse(s).kind == expected for s, expected in checks):
             raise SystemExit("FAIL: router")
         print("PASS: portable Jarvis router smoke test; no network or device access")
@@ -293,6 +296,12 @@ def main():
     jarvis = Jarvis(State(args.data))
     if args.cli:
         print("Jarvis • текстовый режим. «выход» завершает программу.")
+        done=threading.Event()
+        def timer_watch():
+            while not done.wait(.2):
+                if jarvis.pop_timer():print("\nТаймер: Время вышло!",flush=True)
+        timer_worker=threading.Thread(target=timer_watch,daemon=True)
+        timer_worker.start()
         while True:
             try:
                 for reminder in jarvis.tick():
@@ -308,6 +317,8 @@ def main():
                 print("\nОстановлено.")
             except OSError as exc:
                 print(f"Ошибка: {exc}")
+        done.set()
+        timer_worker.join(timeout=.5)
         return
     try:
         desktop(jarvis, args.voice_model, args.allow_tts)

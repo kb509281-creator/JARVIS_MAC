@@ -3,7 +3,7 @@ importScripts("selector.js");
 let running = false;
 let timer = null;
 const safeProtocol = u => {
-  try { return ["http:", "https:"].includes(new URL(u).protocol); }
+  try { const parsed=new URL(u); return ["http:", "https:"].includes(parsed.protocol)&&!parsed.username&&!parsed.password; }
   catch (_) { return false; }
 };
 async function execute(command) {
@@ -25,8 +25,15 @@ async function execute(command) {
     // Re-check the target's identity, index and URL after asynchronous lookup.
     const actual = await chrome.tabs.get(selected.id);
     if (Date.now() / 1000 >= command.expires) return "expired";
-    if (actual.windowId !== win.id || actual.index !== selected.index || actual.url !== selected.url || actual.title !== selected.title || actual.active !== selected.active) return "error";
+    if (actual.windowId !== win.id || actual.index !== selected.index || actual.url !== selected.url || actual.title !== selected.title || actual.active !== selected.active || actual.incognito || (actual.pinned && command.action==="close")) return "error";
     if (command.action === "close") {
+      // Preserve the browser window when the user asked to close just its final tab.
+      const currentTabs=await chrome.tabs.query({windowId:win.id});
+      if (currentTabs.length===1 && currentTabs[0].id===selected.id) {
+        await chrome.tabs.create({windowId:win.id,url:"about:blank",active:true});
+      }
+      const recheck=await chrome.tabs.get(selected.id);
+      if (Date.now()/1000>=command.expires || recheck.windowId!==win.id || recheck.url!==selected.url || recheck.title!==selected.title || recheck.pinned || recheck.incognito) return "error";
       await chrome.tabs.remove(selected.id);
     } else {
       await chrome.tabs.update(selected.id, {active: true});
