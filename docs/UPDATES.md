@@ -1,59 +1,12 @@
-# Private GitHub releases
+# Обновления Jarvis без токенов
+В сборке 6 ручная настройка GitHub удалена. Jarvis проверяет подписанную готовую сборку по кнопке и каждые 15 минут; пароль, PAT и исходники не нужны.
+ 
+## Канал владельца
+Приватный JARVIS_MAC остаётся закрытым. При выпуске новой сборки владелец публикует релиз в GitHub, затем зеркалирует три проверенных бинарных артефакта на свой Mac через scripts/mirror-binary.py. Приложение читает подписанный локальный канал. Внешние изменения GitHub без этого шага не видны. Это режим для личного Mac, не для раздачи на другие компьютеры.
 
-Jarvis checks GitHub when launched and every 15 minutes. A valid newer release
-appears in the menu; installation only starts after the user's confirmation.
+## Отдельный канал распространения
+Поддержка публичного JARVIS_MAC_UPDATES готова в коде, но канал не включён без отдельного разрешения владельца. Он должен содержать только подписанные бинарные файлы и описание, без исходников, ключей, паролей и персональных данных. Явно установите JarvisUpdateFeed в Info.plist в public только после разрешения публикации канала. Выдача токенов пользователям не требуется. Для коммерческого распространения необходима отдельно подготовленная лицензия и Developer ID/notarization.
 
-## First setup (one time, Mac with Xcode Command Line Tools)
-
-The original 1.2 app does not contain the secure updater. Install the new
-bootstrap build once from a trusted source you control. No GitHub token is
-bundled. The owner's 1.3 bootstrap already pins a key. On a fresh independent project only, create a signing key outside the repository:
-
-```bash
-umask 077
-mkdir -p "$HOME/Library/Application Support/JarvisReleaseSigning"
-swift scripts/sign-release.swift keygen "$HOME/Library/Application Support/JarvisReleaseSigning/ed25519.key"
-```
-
-The command prints the public key only. Put that base64 string in Info.plist
-under the string key `JarvisUpdatePublicKey` before building the bootstrap.
-Keep the signing key private, backed up securely, and never upload it. If the
-key is lost, the app cannot trust future updates; bootstrap again with a new
-key using a separate trusted channel. A signed patch may not change the pinned
-key.
-
-In GitHub, create a **fine-grained personal access token** restricted to
-`kb509281-creator/JARVIS_MAC`, with **Contents: Read-only**, no extra permissions.
-The token expires according to the policy selected on GitHub. From the Jarvis
-menu, select “Настроить GitHub…” and paste the token into the secure input.
-The token is stored in the user's Keychain. It is not a signing key. If GitHub
-permissions change, replace the token using the same menu.
-
-## Release procedure
-
-1. Increase `CFBundleShortVersionString` and `CFBundleVersion` in Info.plist;
-   the build must always increase; the marketing version can stay 1.4. Use tag v1.4-b6 for build 6 and so on. Keep the pinned release public key unchanged.
-2. Run the existing local build and self-tests; verify the macOS binary.
-3. Create the three deterministic release files (no ZIP extraction):
-
-```bash
-python3 scripts/package-release.py --key "$HOME/Library/Application Support/JarvisReleaseSigning/ed25519.key" --out /tmp/jarvis-release-v1.4
-```
-
-4. Publish a non-draft, non-prerelease GitHub Release with tag `v<CFBundleShortVersionString>` for the first build, or `v1.4-b6` for subsequent builds. Attach all three files from the output
-   directory: `Jarvis-Update.jarvisupdate`, `Jarvis-Update.manifest.json`,
-   `Jarvis-Update.manifest.sig`. Publish only known, reviewed, tested source.
-5. The client verifies Ed25519 signature, tag/version/build, package byte
-   count and SHA-256, exact signed file list, safe simple source names, key
-   pinning and app identifier before running the installer. No GitHub
-   Authorization header is sent to CDN redirects.
-6. Install with the explicit menu button. The signed installer builds and
-   tests in a temporary directory, replaces the single Jarvis.app after keeping a backup outside Applications, and launches
-   the new version only after success. Shared JarvisLocal data is not deleted.
-
-A failed download or signature never launches an installer. A local
-`.jarvisupdate` from an unverified folder cannot execute through the new
-updater. The SHA-256 hash is not a substitute for the pinned signing key.
-
-No paid services are required. The signing key and read-only download token
-are separate, and neither belongs in Git, release assets, logs or chat.
+## Выпуск
+Версия 1.4 сохраняется, повышается CFBundleVersion. Тег: v1.4-b6, v1.4-b7 и т. д. Сборка, тесты, package-binary.py, независимая проверка подписи и хеша, релиз, зеркалирование. Подписывающий ключ хранится только на Mac вне репозитория и пакета. В выпуск входят Jarvis-Binary.jarvisupdate, Jarvis-Binary.manifest.json, Jarvis-Binary.manifest.sig.
+Jarvis проверяет Ed25519, SHA-256, размер, точные имена, идентификатор, версию/сборку и закреплённый публичный ключ. Обновляет уже установленный Jarvis.app, оставляя предыдущую сборку в резервном архиве; пользователь подтверждает установку. Если версия не новее, не устанавливает. Никогда не загружает исходный код в публичный канал.

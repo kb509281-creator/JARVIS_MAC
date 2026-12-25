@@ -15,7 +15,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.4</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>JarvisUpdatePublicKey</key>
 	<string>Wu1mrSo+QXcFFbvvS0nN5eJtkmHWxMQy86++quBUyo0=</string>
 	<key>LSMinimumSystemVersion</key>
@@ -31,5 +31,9 @@
 	<string>Микрофон нужен для голосовых команд после нажатия кнопки.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Распознавание русских команд. При включённой сетевой опции звук может обрабатываться у Apple.</string>
+	<key>JarvisUpdateFeed</key>
+	<string>local</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Jarvis добавляет события только после твоего подтверждения, без чтения календаря.</string>
 </dict>
 </plist>

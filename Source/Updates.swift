@@ -11,198 +11,113 @@ import CryptoKit
 }
 
 struct UpdateOffer {
-    let manifest: ReleaseManifest
-    let asset: GitHubAsset
-    var version: String { manifest.version }
-    var build: Int { manifest.build }
+    let manifest:ReleaseManifest
+    let local:URL?
+    var version:String{manifest.version}
+    var build:Int{manifest.build}
 }
-@MainActor final class Updates: ObservableObject {
-    @Published private(set) var pending: UpdateOffer?
-    @Published private(set) var status = "Обновления GitHub"
-    @Published private(set) var busy = false
-    private var timer: Timer?
-    private var generation = UUID()
-    private var currentVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
-    private var currentBuild: Int { Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? -1 }
-    private func key() throws -> Data {
-        try ReleasePolicy.pinnedKey(Bundle.main.infoDictionary?["JarvisUpdatePublicKey"] as? String)
-    }
-    init() {
+@MainActor final class Updates:ObservableObject {
+    @Published private(set) var pending:UpdateOffer?
+    @Published private(set) var status="Проверка обновлений"
+    @Published private(set) var busy=false
+    private var timer:Timer?
+    private var currentVersion:String{Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""}
+    private var currentBuild:Int{Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? -1}
+    private func key()throws->Data{try ReleasePolicy.pinnedKey(Bundle.main.infoDictionary?["JarvisUpdatePublicKey"] as? String)}
+    init(){
         check()
-        timer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.check() }
+        timer=Timer.scheduledTimer(withTimeInterval:900,repeats:true){[weak self] _ in Task{@MainActor in self?.check()}}
+    }
+    func show(_ message:String){
+        let a=NSAlert();a.messageText=message;NSApp.activate(ignoringOtherApps:true);a.runModal()
+    }
+    func bytes(_ file:String,cap:Int,local:URL?) async throws->Data{
+        if let local{return try BinaryChannel.boundedRead(local.appendingPathComponent(file),cap:cap)}
+        return try await BinaryChannel.remote(file,cap:cap)
+    }
+    func check(report:Bool=false){
+        guard !busy else{return};busy=true;status="Проверяю обновления…"
+        Task{
+            defer{busy=false}
+            do{
+                let trusted=try key()
+                // For private owner builds the publisher mirrors the identical signed binary here.
+                // For distribution, the configured public binary-only feed requires no credentials.
+                let local=BinaryChannel.publicEnabled ? nil : try BinaryChannel.localFolder()
+                if local==nil && !BinaryChannel.publicEnabled {
+                    pending=nil;status="В канале пока нет новых сборок."
+                }else{
+                    let data=try await bytes(BinaryPolicy.manifest,cap:16384,local:local)
+                    let sig=try await bytes(BinaryPolicy.signature,cap:64,local:local)
+                    let m=try BinaryPolicy.verifyMetadata(data,sig,key:trusted)
+                    if try ReleaseVersion(m.version)>=ReleaseVersion(currentVersion),m.build>currentBuild {
+                        pending=UpdateOffer(manifest:m,local:local);status="Доступно обновление (сборка "+String(m.build)+")"
+                    }else{pending=nil;status="Установлена актуальная версия"}
+                }
+            }catch{pending=nil;status=(error as? ReleaseError)?.localizedDescription ?? "Не удалось проверить обновления."}
+            if report{show(status)}
         }
     }
-    func choose() {
-        do { _ = try key() } catch { show(error.localizedDescription); return }
-        NSApp.activate(ignoringOtherApps: true)
-        let a = NSAlert(), field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 26))
-        a.messageText = "Доступ к приватным обновлениям Jarvis"
-        a.informativeText = "Создай fine-grained GitHub token только для JARVIS_MAC: Contents — Read-only. Вставь его здесь один раз. Он сохраняется в Связке ключей Mac, не в исходниках."
-        a.accessoryView = field
-        a.addButton(withTitle: "Сохранить")
-        a.addButton(withTitle: "Отмена")
-        guard a.runModal() == .alertFirstButtonReturn else { return }
-        let token = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        field.stringValue = ""
-        do {
-            try UpdateCredential.save(token)
-            generation = UUID()
-            busy = false
-            pending = nil
-            check(report: true)
-        } catch { show(error.localizedDescription) }
-    }
-    func disableGitHub() {
-        do {
-            try UpdateCredential.remove()
-            generation = UUID()
-            busy = false
-            pending = nil
-            status = "GitHub отключён"
-        } catch { show(error.localizedDescription) }
-    }
-    func show(_ message: String) {
-        let a = NSAlert()
-        a.messageText = message
-        NSApp.activate(ignoringOtherApps: true)
-        a.runModal()
-    }
-    func check(report: Bool = false) {
-        guard !busy else { return }
-        guard let token = UpdateCredential.read() else {
-            pending = nil
-            status = "Настрой доступ к GitHub"
-            if report { choose() }
-            return
-        }
-        let trustedKey: Data
-        do {
-            trustedKey = try key()
-            guard currentBuild > 0 else { throw ReleaseError.invalid("Не удалось определить установленную сборку.") }
-        } catch {
-            pending = nil
-            status = error.localizedDescription
-            if report { show(status) }
-            return
-        }
-        busy = true
-        status = "Проверка обновлений…"
-        let checkID = generation
-        Task {
-            defer { if generation == checkID { busy = false } }
-            do {
-                let client = GitHubUpdater(token: token)
-                guard let r = try await client.latest() else {
-                    if generation == checkID { pending = nil; status = "Новых релизов нет" }
-                    return
-                }
-                // Validate the release tag before comparing. Older/current tags are not offers.
-                let (offeredVersion, offeredBuild) = try ReleasePolicy.tagVersion(r.tag_name)
-                let installedVersion = try ReleaseVersion(currentVersion)
-                if offeredVersion < installedVersion || (offeredVersion == installedVersion && (offeredBuild ?? currentBuild) <= currentBuild) {
-                    if generation == checkID { pending = nil; status = "Установлена актуальная версия" }
-                } else {
-                    let ma = try r.asset(ReleasePolicy.manifestName, cap: ReleasePolicy.maxManifest)
-                    let sa = try r.asset(ReleasePolicy.signatureName, cap: ReleasePolicy.maxSignature)
-                    let pa = try r.asset(ReleasePolicy.packageName, cap: ReleasePolicy.maxPackage)
-                    let manifest = try await client.download(ma, cap: ReleasePolicy.maxManifest)
-                    let signature = try await client.download(sa, cap: ReleasePolicy.maxSignature)
-                    let checked = try ReleasePolicy.verifyManifest(manifest, signature: signature,
-                        key: trustedKey, tag: r.tag_name, currentVersion: currentVersion,
-                        currentBuild: currentBuild)
-                    guard pa.size == checked.bytes else {
-                        throw ReleaseError.invalid("Размер пакета в GitHub не совпадает с манифестом.")
-                    }
-                    guard generation == checkID else { return }
-                    pending = UpdateOffer(manifest: checked, asset: pa)
-                    status = "Доступна сборка " + String(checked.build)
-                }
-            } catch {
-                guard generation == checkID else { return }
-                pending = nil
-                // Only trusted, controlled errors may be displayed; no URL/token or JSON dump.
-                status = (error as? ReleaseError)?.localizedDescription ?? "Не удалось проверить релиз."
-            }
-            if report && generation == checkID { show(status) }
+    func install(_ offer:UpdateOffer){
+        guard !busy,let current=pending,current.manifest.sha256==offer.manifest.sha256 else{return}
+        let a=NSAlert();NSApp.activate(ignoringOtherApps:true);a.messageText="Установить сборку "+String(offer.build)+"?"
+        a.informativeText="Jarvis обновится на месте. Настройки и резервная копия сохранятся."
+        a.addButton(withTitle:"Обновить");a.addButton(withTitle:"Отмена")
+        guard a.runModal() == .alertFirstButtonReturn else{return}
+        busy=true;status="Получаю подписанное обновление…"
+        Task{
+            defer{busy=false}
+            do{
+                let trusted=try key()
+                let data=try await bytes(BinaryPolicy.package,cap:BinaryPolicy.cap,local:offer.local)
+                let patch=try BinaryPolicy.verifyPackage(data,offer.manifest,key:trusted)
+                guard try ReleaseVersion(patch.version)>=ReleaseVersion(currentVersion),patch.build>currentBuild else{throw ReleaseError.invalid("Обновление устарело.")}
+                try await installBinary(patch)
+                pending=nil;status="Обновление установлено";NSApp.terminate(nil)
+            }catch{status=(error as? ReleaseError)?.localizedDescription ?? "Установка не завершена. Старая сборка сохранена.";show(status)}
         }
     }
-    func install(_ offer: UpdateOffer) {
-        guard !busy, let current = pending, current.build == offer.build,
-              current.manifest.sha256 == offer.manifest.sha256, let token = UpdateCredential.read() else { return }
-        let a = NSAlert()
-        NSApp.activate(ignoringOtherApps: true)
-        a.messageText = "Обновить Jarvis до сборки " + String(offer.build) + "?"
-        a.informativeText = "Скачивается подписанный пакет из приватного репозитория. Программа обновится на месте, резервная копия и настройки сохранятся. Для сборки нужны инструменты Apple."
-        a.addButton(withTitle: "Установить")
-        a.addButton(withTitle: "Отмена")
-        guard a.runModal() == .alertFirstButtonReturn else { return }
-        busy = true
-        status = "Загрузка обновления…"
-        let installID = generation
-        Task {
-            defer { if generation == installID { busy = false } }
-            do {
-                let trustedKey = try key()
-                let raw = try await GitHubUpdater(token: token).download(offer.asset, cap: ReleasePolicy.maxPackage)
-                let patch = try ReleasePolicy.verifyPackage(raw, manifest: offer.manifest, key: trustedKey)
-                guard generation == installID else { return }
-                guard try ReleaseVersion(patch.version) >= ReleaseVersion(currentVersion), patch.build > currentBuild else {
-                    throw ReleaseError.invalid("Эта версия уже установлена.")
-                }
-                // Private, unpredictable staging directory; never extract arbitrary archive paths or follow symlinks.
-                let staging = fm.temporaryDirectory.appendingPathComponent("Jarvis-update-" + UUID().uuidString)
-                try fm.createDirectory(at: staging, withIntermediateDirectories: false,
-                                       attributes: [.posixPermissions: 0o700])
-                do {
-                    let src = staging.appendingPathComponent("Source")
-                    try fm.createDirectory(at: src, withIntermediateDirectories: false,
-                                           attributes: [.posixPermissions: 0o700])
-                    for (name, value) in patch.files {
-                        let dest = (name.hasSuffix(".swift") ? src : staging).appendingPathComponent(name)
-                        try value.write(to: dest, options: [.withoutOverwriting])
-                    }
-                    let script = staging.appendingPathComponent("Install.command")
-                    try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-                    // Start only the authenticated release installer, without shell interpolation.
-                    let process = Process()
-                    process.executableURL = URL(fileURLWithPath: "/bin/bash")
-                    process.arguments = [script.path]
-                    process.currentDirectoryURL = staging
-                    let log = staging.appendingPathComponent("install.log")
-                    _ = fm.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600])
-                    let handle = try FileHandle(forWritingTo: log)
-                    process.standardOutput = handle
-                    process.standardError = handle
-                    status = "Сборка версии " + offer.version + "…"
-                    let exitCode: Int32 = try await withCheckedThrowingContinuation { continuation in
-                        process.terminationHandler = { finished in
-                            try? handle.close()
-                            continuation.resume(returning: finished.terminationStatus)
-                        }
-                        do { try process.run() }
-                        catch {
-                            try? handle.close()
-                            continuation.resume(throwing: ReleaseError.invalid("Не удалось запустить установщик."))
-                        }
-                    }
-                    guard exitCode == 0 else {
-                        throw ReleaseError.invalid("Сборка не завершена. Старая версия сохранена. Журнал: " + log.path)
-                    }
-                    try? fm.removeItem(at: staging)
-                    pending = nil
-                    status = "Обновление установлено"
-                    NSApp.terminate(nil)
-                } catch {
-                    // Preserve failure log for debugging, never remove installed app or user data.
-                    throw error
-                }
-            } catch {
-                if generation == installID {
-                    status = (error as? ReleaseError)?.localizedDescription ?? "Не удалось установить обновление."
-                    show(status)
-                }
-            }
+    private func run(_ exe:String,_ args:[String]) async throws {
+        let p=Process();p.executableURL=URL(fileURLWithPath:exe);p.arguments=args
+        p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
+        let status:Int32=try await withCheckedThrowingContinuation{continuation in
+            p.terminationHandler={continuation.resume(returning:$0.terminationStatus)}
+            do{try p.run()}catch{continuation.resume(throwing:error)}
         }
+        guard status==0 else{throw ReleaseError.invalid("Проверка новой сборки не прошла.")}
+    }
+    private func installBinary(_ patch:BinaryPatch) async throws{
+        let fm=FileManager.default
+        let destination=Bundle.main.bundleURL
+        guard destination.lastPathComponent=="Jarvis.app",destination.pathExtension=="app",
+              try destination.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink != true else {
+            throw ReleaseError.invalid("Для обновления помести приложение Jarvis.app в папку «Программы».")
+        }
+        let stage=destination.deletingLastPathComponent().appendingPathComponent(".Jarvis-stage-"+UUID().uuidString,isDirectory:true)
+        let backupRoot=fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/JarvisBackups",isDirectory:true)
+        let backup=backupRoot.appendingPathComponent("previous-"+UUID().uuidString,isDirectory:true)
+        try fm.createDirectory(at:stage,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        let app=stage.appendingPathComponent("Jarvis.app",isDirectory:true)
+        let contents=app.appendingPathComponent("Contents",isDirectory:true),mac=contents.appendingPathComponent("MacOS",isDirectory:true),res=contents.appendingPathComponent("Resources",isDirectory:true)
+        try fm.createDirectory(at:mac,withIntermediateDirectories:true)
+        try fm.createDirectory(at:res,withIntermediateDirectories:false)
+        try patch.files["Info.plist"]!.write(to:contents.appendingPathComponent("Info.plist"),options:.withoutOverwriting)
+        let exe=mac.appendingPathComponent("Jarvis")
+        try patch.files["Jarvis"]!.write(to:exe,options:.withoutOverwriting)
+        try fm.setAttributes([.posixPermissions:0o755],ofItemAtPath:exe.path)
+        try patch.files["Jarvis.icns"]!.write(to:res.appendingPathComponent("Jarvis.icns"),options:.withoutOverwriting)
+        status="Проверяю новую сборку…"
+        try await run("/usr/bin/codesign",["--force","--sign","-",app.path])
+        try await run("/usr/bin/codesign",["--verify","--strict",app.path])
+        try await run(exe.path,["--test"])
+        try fm.createDirectory(at:backup,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        let old=backup.appendingPathComponent("Jarvis.app.backup",isDirectory:true)
+        try fm.moveItem(at:destination,to:old)
+        do{try fm.moveItem(at:app,to:destination)}catch{try? fm.moveItem(at:old,to:destination);throw error}
+        do{try await run("/usr/bin/open",["-n",destination.path])}catch{
+            try? fm.moveItem(at:destination,to:backup.appendingPathComponent("Failed.app.backup"))
+            try? fm.moveItem(at:old,to:destination);throw error
+        }
+        try? fm.removeItem(at:stage) // empty, newly created staging folder only
     }
 }

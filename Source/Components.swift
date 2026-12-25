@@ -30,7 +30,154 @@ func extract(_ archive:URL,_ root:URL)throws{
 }
 func findExe(in dir:URL,name:String)throws->URL{
  guard let it=fm.enumerator(at:dir,includingPropertiesForKeys:nil) else{throw Fault("Компонент не установлен.")}
- for case let file as URL in it where file.lastPathComponent==name && fm.isExecutabl…2387 tokens truncated…р. Переустанови голос."}
+ for case let file as URL in it where file.lastPathComponent==name && fm.isExecutableFile(atPath:file.path) && file.resolvingSymlinksInPath().path.hasPrefix(dir.resolvingSymlinksInPath().path+"/"){return file}
+ throw Fault("В архиве отсутствует "+name)
+}
+func installPart(_ link:String,_ expected:String?,_ stage:URL) async throws{
+ let url=URL(string:"https://github.com/"+link)!
+ let (tmp,res)=try await URLSession.shared.download(from:url)
+ defer{try? fm.removeItem(at:tmp)}
+ guard let h=res as? HTTPURLResponse,h.statusCode==200,h.url?.scheme=="https" else{throw Fault("Сервер загрузки недоступен. Повтори попытку.")}
+ if let sha=expected{try verified(tmp,sha)}
+ try Task.checkCancellation()
+ try extract(tmp,stage)
+}
+func prepareVoice(_ stage:URL) throws {
+ let packed=stage.appendingPathComponent("packed")
+ let unpacked=stage.appendingPathComponent("data")
+ let exe=try findExe(in:packed,name:"sherpa-onnx-offline-tts")
+ let root=exe.deletingLastPathComponent().deletingLastPathComponent()
+ guard root.resolvingSymlinksInPath().path.hasPrefix(packed.resolvingSymlinksInPath().path),fm.fileExists(atPath:root.appendingPathComponent("lib").path) else{throw Fault("В архиве отсутствуют библиотеки речи. "+root.path+" "+packed.path)}
+ try fm.moveItem(at:root,to:stage.appendingPathComponent(runtime))
+ let target=stage.appendingPathComponent(profile)
+ let original=unpacked.appendingPathComponent(profile)
+ let source=fm.fileExists(atPath:original.path) ? original:unpacked
+ guard let it=fm.enumerator(at:source,includingPropertiesForKeys:[.isSymbolicLinkKey]) else{throw Fault("Нет модели.")}
+ for case let file as URL in it {
+ guard try file.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink != true else{throw Fault("Неверная структура голоса.")}
+ }
+ for file in ["ru_RU-dmitri-medium.onnx","tokens.txt","espeak-ng-data"] {
+ guard fm.fileExists(atPath:source.appendingPathComponent(file).path) else{throw Fault("Неполная модель голоса.")}
+ }
+ try fm.moveItem(at:source,to:target)
+}
+func renderVoice(_ text:String,dir:URL)async throws->URL{
+ let file=dir.appendingPathComponent("sample.wav")
+ if text==testLine && fm.fileExists(atPath:file.path){return file}
+ let greetingURL=dir.appendingPathComponent("greeting.wav")
+ if text==greeting && fm.fileExists(atPath:greetingURL.path){return greetingURL}
+ let target=text==testLine ? file : text==greeting ? greetingURL : fm.temporaryDirectory.appendingPathComponent(UUID().uuidString+".wav")
+ let work=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString+".wav")
+ defer{try? fm.removeItem(at:work)}
+ let model=dir.appendingPathComponent(profile)
+ let bin=dir.appendingPathComponent(runtime)
+ let p=Process()
+ p.executableURL=bin.appendingPathComponent("bin/sherpa-onnx-offline-tts")
+ p.environment=["DYLD_LIBRARY_PATH":bin.appendingPathComponent("lib").path,"PATH":"/usr/bin:/bin","LANG":"en_US.UTF-8"]
+ p.arguments=["--vits-model="+model.appendingPathComponent("ru_RU-dmitri-medium.onnx").path,"--vits-tokens="+model.appendingPathComponent("tokens.txt").path,"--vits-data-dir="+model.appendingPathComponent("espeak-ng-data").path,"--output-filename="+work.path,"--num-threads=2"," "+text]
+ p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
+ try p.run()
+ defer{if p.isRunning{p.terminate()}}
+ for _ in 0..<900 {
+ if !p.isRunning{break}
+ try await Task.sleep(nanoseconds:50000000)
+ }
+ guard !p.isRunning,p.terminationStatus==0,let sound=try? AVAudioFile(forReading:work),sound.length>1000 else{throw Fault("Не удалось синтезировать пробный звук. Проверь комплект голоса.")}
+ try fm.moveItem(at:work,to:target)
+ return target
+}
+@MainActor final class Components:ObservableObject{
+ static let shared=Components()
+ @Published var voice=fm.fileExists(atPath:voiceDir.appendingPathComponent("sample.wav").path)
+ @Published var ai=fm.fileExists(atPath:home.appendingPathComponent("ready").path)
+ @Published var message=""
+ @Published var working=false
+ @Published var visible = !fm.fileExists(atPath:voiceDir.appendingPathComponent("sample.wav").path)
+ private var job:Task<Void,Never>?
+ private var service:Process?
+ private var clip:AVAudioPlayer?
+ private let port=Int.random(in:49160...63500)
+ var base:String{"http://127.0.0.1:"+String(port)}
+ func shutdown(){if service?.isRunning==true{service?.terminate()};service=nil}
+ func cancel(){job?.cancel();if !ai{shutdown()}}
+ func launch() async throws{
+ if service?.isRunning==true{return}
+ let exe=try findExe(in:aiDir,name:"ollama")
+ let p=Process();p.executableURL=exe;p.arguments=["serve"]
+ var env=ProcessInfo.processInfo.environment
+ env["OLLAMA_HOST"]="127.0.0.1:"+String(port);env["OLLAMA_MODELS"]=modelDir.path;env["OLLAMA_NO_CLOUD"]="1";env["OLLAMA_KEEP_ALIVE"]="3m"
+ env["HOME"]=home.path;env["OLLAMA_CONTEXT_LENGTH"]="2048"
+ p.environment=env;p.currentDirectoryURL=aiDir;p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
+ try p.run();service=p
+ for _ in 0..<60{
+ try await Task.sleep(nanoseconds:200000000)
+ guard p.isRunning else{service=nil;throw Fault("Локальная служба ИИ не запустилась. Попробуй переустановить компонент.")}
+ if let (_,r)=try? await URLSession.shared.data(from:URL(string:base+"/api/version")!), (r as? HTTPURLResponse)?.statusCode==200{return}
+ }
+ shutdown();throw Fault("Служба не ответила за 12 секунд.")
+ }
+ func pull()async throws{
+ var request=URLRequest(url:URL(string:base+"/api/pull")!,timeoutInterval:1800)
+ request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+ request.httpBody=Data(#"{"model":"qwen2.5:3b","stream":true}"#.utf8)
+ let (bytes,response)=try await URLSession.shared.bytes(for:request)
+ guard (response as? HTTPURLResponse)?.statusCode==200 else{throw Fault("Модель недоступна. Проверь подключение.")}
+ for try await line in bytes.lines{
+ try Task.checkCancellation()
+ guard let row=try JSONSerialization.jsonObject(with:Data(line.utf8)) as? [String:Any] else{continue}
+ if let error=row["error"] as? String{throw Fault(error)}
+ if row["status"] as? String=="success"{return}
+ if let n=row["completed"] as? Int,let d=row["total"] as? Int,d>0{message="Загрузка части модели • "+String(n*100/d)+" %"}
+ }
+ throw Fault("Загрузка модели прервана. Нажми «Установить» ещё раз.")
+ }
+ func install(_ speech:Bool){
+ guard !working else{return}
+ working=true;message="Подготовка…"
+ job=Task{
+ defer{working=false;job=nil}
+ do{
+ try fm.createDirectory(at:home,withIntermediateDirectories:true)
+ let stage=home.appendingPathComponent(UUID().uuidString)
+ try fm.createDirectory(at:stage,withIntermediateDirectories:true)
+ defer{try? fm.removeItem(at:stage)}
+ if speech{
+ let packed=stage.appendingPathComponent("packed")
+ let unpacked=stage.appendingPathComponent("data")
+ for d in [packed,unpacked]{try fm.createDirectory(at:d,withIntermediateDirectories:true)}
+ message="1/3 • Загружаю речевой модуль…"
+ try await installPart("k2-fsa/sherpa-onnx/releases/download/v1.13.8/"+runtime+".tar.bz2","2249f97f10df7d828af1b0d10e3d1eeaa2198b60b9a999a7ed853c150181ccfd",packed)
+ message="2/3 • Загружаю мужской голос Дмитрия…"
+ try await installPart("k2-fsa/sherpa-onnx/releases/download/tts-models/"+profile+".tar.bz2",nil,unpacked)
+ try prepareVoice(stage)
+ message="3/3 • Проверяю звук и готовлю приветствие…"
+ _=try await renderVoice(testLine,dir:stage)
+ _=try await renderVoice(greeting,dir:stage)
+ try Task.checkCancellation()
+ if fm.fileExists(atPath:voiceDir.path){_ = try fm.replaceItemAt(voiceDir,withItemAt:stage)}else{try fm.moveItem(at:stage,to:voiceDir)}
+ voice=true;message="Дмитрий готов. Нажми «Послушать»."
+ }else{
+ if !fm.fileExists(atPath:aiDir.path) || ai{
+ shutdown();message="1/2 • Загружаю локальный модуль ИИ…"
+ try await installPart("ollama/ollama/releases/download/v0.40.11/ollama-darwin.tgz","aea7d3f2e32371b7644a6e2ec8d4f26820a0e3965918cce8a46cef3e947f6291",stage)
+ _=try findExe(in:stage,name:"ollama")
+ if fm.fileExists(atPath:aiDir.path){_=try fm.replaceItemAt(aiDir,withItemAt:stage)}else{try fm.moveItem(at:stage,to:aiDir)}
+ }
+ try fm.createDirectory(at:modelDir,withIntermediateDirectories:true)
+ message="2/2 • Получаю Qwen 2.5…"
+ try await launch();try await pull()
+ try Data("ok".utf8).write(to:home.appendingPathComponent("ready"))
+ ai=true;message="ИИ готов. Спроси «Джарвис, почему небо голубое?»"
+ }
+ }catch{
+ if !speech{shutdown()}
+ message=Task.isCancelled ? "Загрузка отменена." : "Ошибка. "+error.localizedDescription
+ }
+ }
+ }
+ func preview(){
+ do{clip=try AVAudioPlayer(contentsOf:voiceDir.appendingPathComponent("sample.wav"));if clip?.play() != true{message="Проверь устройство звука."}}
+ catch{message="Не удалось проиграть пример. Переустанови голос."}
  }
 }
 struct Setup:View{

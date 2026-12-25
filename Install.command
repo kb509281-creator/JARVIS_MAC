@@ -26,9 +26,7 @@ mkdir -p "$app/Contents/Resources"
 "$app/Contents/MacOS/Jarvis" --make-icon "$work/Jarvis.iconset"
 /usr/bin/iconutil -c icns "$work/Jarvis.iconset" -o "$app/Contents/Resources/Jarvis.icns"
 test -s "$app/Contents/Resources/Jarvis.icns"
-mkdir -p "$app/Contents/Resources/ProjectSource/Source"
-cp Info.plist Install.command "$app/Contents/Resources/ProjectSource/"
-cp Source/*.swift "$app/Contents/Resources/ProjectSource/Source/"
+
 /usr/bin/codesign --force --sign - "$app"
 /usr/bin/codesign --verify --strict "$app"
 "$app/Contents/MacOS/Jarvis" --test
@@ -37,16 +35,16 @@ if [[ -e "$dest" ]]; then
  mkdir -p "$backupRoot"
  [[ ! -L "$backupRoot" ]] || exit 1
  backup=$(mktemp -d "$backupRoot/previous.XXXXXXXX")
- mv "$dest" "$backup/Jarvis.app"
+ mv "$dest" "$backup/Jarvis.app.backup"
 fi
 if ! mv "$app" "$dest"; then
- if [[ -n "$backup" && ! -e "$dest" ]]; then mv "$backup/Jarvis.app" "$dest"; fi
+ if [[ -n "$backup" && ! -e "$dest" ]]; then mv "$backup/Jarvis.app.backup" "$dest"; fi
  exit 1
 fi
 if ! /usr/bin/open -n "$dest"; then
  if [[ -n "$backup" ]]; then
-  mv "$dest" "$backup/failed-Jarvis.app"
-  mv "$backup/Jarvis.app" "$dest"
+  mv "$dest" "$backup/failed-Jarvis.app.backup"
+  mv "$backup/Jarvis.app.backup" "$dest"
  fi
  exit 1
 fi

@@ -13,7 +13,7 @@ func latency(_ a:Action)->UInt64 {
  case .close,.clarify:return 1450000000 // Wait for the full spoken target, not a partial “закрой программу”.
  case .mute,.step,.clock,.date,.battery,.stop:return 340000000
  case .open,.openSource:return 950000000
- case .teach,.unrecognized:return 1550000000
+ case .teach,.unrecognized,.calendar:return 1550000000
  case .volume:return 510000000
  case .message,.film:return 1550000000
  case .search,.question,.weather,.market:return 1100000000
@@ -24,7 +24,7 @@ func latency(_ a:Action)->UInt64 {
 let apps = ["спотифай":"com.spotify.client","споти фай":"com.spotify.client","spotify":"com.spotify.client","хром":"com.google.Chrome","гугл хром":"com.google.Chrome","телега":"ru.keepcoder.Telegram","слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
 let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
 enum Action:Equatable {
- case teach(String,String), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+ case calendar(CalendarDraft), teach(String,String), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
 }
 func commandBody(_ input:String, voice:Bool)->String? {
  let words=normalized(input).split(separator:" ").map(String.init)
@@ -52,6 +52,7 @@ func parse(_ input:String, voice:Bool)->Action {
  break
  }
  if let action=teachingAction(s){return action}
+ if let action=calendarIntent(s){return action}
  if sourceRequest(s){return .openSource}
  if let result=extra(s,input){return result}
  if s=="отмени таймер" || s=="сбрось таймер"{return .cancelTimer}
@@ -134,7 +135,7 @@ func readTool(_ path:String,_ args:[String])->String {
  @Published var guide=false
  @Published var listening=false
  @Published var status="Ожидаю запуска"
- @Published var reply="Кирилл, я готов. Включи микрофон или напиши команду."
+ @Published var reply="Я готов. Включи микрофон или напиши команду."
  @Published var heard=""
  @Published var network=false
  @Published var sound=true
@@ -297,8 +298,10 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  func perform(_ a:Action) async ->String {
  switch a{
+ case .calendar(let draft):return await saveCalendarDraft(draft)
  case .openSource:
-  guard let folder=Bundle.main.resourceURL?.appendingPathComponent("ProjectSource"),FileManager.default.fileExists(atPath:folder.path),NSWorkspace.shared.open(folder) else{return "В этой сборке исходники не вложены. Открой папку проекта вручную."}
+  let folder=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/JarvisLocal/ProjectSource")
+  guard FileManager.default.fileExists(atPath:folder.path),NSWorkspace.shared.open(folder) else{return "Исходники закрыты в репозитории владельца. Эта сборка не содержит исходный код."}
   return "Открываю исходники Jarvis."
  case .unrecognized(let phrase):
   if mayLearn(phrase){pendingLearning=phrase;learningUntil=Date().addingTimeInterval(60);return "Не знаю эту команду. Скажи: «Это новая команда, тебе нужно…» и объясни действие."}
@@ -324,7 +327,7 @@ func readTool(_ path:String,_ args:[String])->String {
  NSApp.requestUserAttention(.criticalRequest)
  }
  return "Таймер запущен."
- case .hello:return "На связи, Кирилл."
+ case .hello:return "На связи."
  case .stop:followUntil = .distantPast;dialogueUntil = .distantPast;listening=false;return "Микрофон выключен."
  case .clock,.date:
  let f=DateFormatter();f.locale=Locale(identifier:"ru_RU");f.dateFormat=a == .clock ? "HH:mm" : "EEEE, d MMMM";return f.string(from:Date())
@@ -378,7 +381,7 @@ func readTool(_ path:String,_ args:[String])->String {
  var r=URLRequest(url:URL(string:c.base+"/api/chat")!,timeoutInterval:80)
  r.httpMethod="POST";r.setValue("application/json",forHTTPHeaderField:"Content-Type")
  let user=["role":"user","content":q]
- let msgs=[["role":"system","content":"Ты русскоязычный голосовой помощник Кирилла. Отвечай естественно по-русски, помни предыдущие реплики разговора, допускай уточняющие вопросы. Без лишней разметки. Ты только беседуешь и не выполняешь действий. Если просят управлять Mac или команда неясна, подскажи точную команду (например, «Джарвис, закрой Telegram» или «Джарвис, закрой текущую программу»), но никогда не утверждай, что уже выполнил действие."]]+memory.suffix(12)+[user]
+ let msgs=[["role":"system","content":"Ты русскоязычный голосовой помощник пользователя. Отвечай естественно по-русски, помни предыдущие реплики разговора, допускай уточняющие вопросы. Без лишней разметки. Ты только беседуешь и не выполняешь действий. Если просят управлять Mac или команда неясна, подскажи точную команду (например, «Джарвис, закрой Telegram» или «Джарвис, закрой текущую программу»), но никогда не утверждай, что уже выполнил действие."]]+memory.suffix(12)+[user]
  do{
  r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"messages":msgs,"options":["num_predict":fast ? 160 : 300]])
  let (data,_)=try await URLSession.shared.data(for:r)
@@ -451,7 +454,7 @@ struct Console:View{
  } else {
  Button("Проверить обновления"){updates.check(report:true)}.disabled(updates.busy).controlSize(.small)
  }
- Button("GitHub…"){updates.choose()}.disabled(updates.busy).controlSize(.small)
+
  }
  }.sheet(isPresented:$components.visible){Setup()}.padding(26).frame(width:590).background(RadialGradient(colors:[Color(red:0.04,green:0.16,blue:0.22),Color(red:0.025,green:0.05,blue:0.09)],center:.top,startRadius:0,endRadius:480)).preferredColorScheme(.dark)
  }
@@ -465,6 +468,7 @@ struct Console:View{
  
  Громкость 35 • Громче • Тише • Выключи звук • Включи звук
  Таймер на 10 минут • Отмени таймер
+ Добавь в календарь созвон завтра в 15:30 на 30 минут (предпросмотр и подтверждение)
  Который час • Заряд • Какое сегодня число
  Найди в интернете катки в Хожуве
  Закрой Спотифай • Выйди из Телеграма • Закрой текущую программу (передняя программа, с обычным запросом сохранения)
@@ -499,9 +503,7 @@ struct Tray:View {
  Button("Обновить Jarvis (сборка "+String(item.build)+")…"){if pilot.listening || pilot.busy{pilot.stop()};updates.install(item)}.disabled(updates.busy)
  }
  Text(updates.status)
- Button("Настроить GitHub…"){updates.choose()}.disabled(updates.busy)
  Button("Проверить обновления"){updates.check(report:true)}.disabled(updates.busy)
- Button("Отключить GitHub"){updates.disableGitHub()}.disabled(updates.busy)
  Divider()
  Button("Выйти из Jarvis"){pilot.stop();NSApp.terminate(nil)}
  }
@@ -511,7 +513,7 @@ struct Tray:View {
  @StateObject private var pilot=Pilot()
  @StateObject private var updates=Updates()
  init(){
- if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();testLearning();exit(0)}
+ if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();testLearning();testBinaryUpdate();testCalendar();exit(0)}
  if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--make-icon" {
   do { try makeJarvisIconSet(URL(fileURLWithPath:CommandLine.arguments[2]));exit(0) }
   catch { fputs("Icon generation failed\n",stderr);exit(1) }
