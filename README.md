@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/jarvis-banner.svg" alt="JARVIS MAC" width="100%">
+<img src="assets/jarvis-banner.svg" alt="JARVIS" width="100%">
 <img src="assets/jarvis-icon.svg" alt="Белая J на чёрном фоне" width="120">
 
 **Локальный голосовой помощник для macOS.**
