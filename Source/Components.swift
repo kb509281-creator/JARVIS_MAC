@@ -106,7 +106,7 @@ func renderVoice(_ text:String,dir:URL)async throws->URL{
  let p=Process();p.executableURL=exe;p.arguments=["serve"]
  var env=ProcessInfo.processInfo.environment
  env["OLLAMA_HOST"]="127.0.0.1:"+String(port);env["OLLAMA_MODELS"]=modelDir.path;env["OLLAMA_NO_CLOUD"]="1";env["OLLAMA_KEEP_ALIVE"]="3m"
- env["HOME"]=home.path;env["OLLAMA_CONTEXT_LENGTH"]="2048"
+ env["HOME"]=home.path;env["OLLAMA_CONTEXT_LENGTH"]="4096"
  p.environment=env;p.currentDirectoryURL=aiDir;p.standardOutput=FileHandle.nullDevice;p.standardError=FileHandle.nullDevice
  try p.run();service=p
  for _ in 0..<60{

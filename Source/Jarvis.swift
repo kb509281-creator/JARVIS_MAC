@@ -12,7 +12,7 @@ var links:[String:String] {
 let apps = ["спотифай":"com.spotify.client","споти фай":"com.spotify.client","spotify":"com.spotify.client","хром":"com.google.Chrome","гугл хром":"com.google.Chrome","телега":"ru.keepcoder.Telegram","слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
 let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
 enum Action:Equatable {
- case discordMessage(String,String), messageHelp, calendar(CalendarDraft), teach(String,String), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+ case discordMessage(String,String), messageHelp, calendar(CalendarDraft), unrecognized(String), openSource, close(String), clarify(String), weather(String), market(String), film(String,String), message(String,String), timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
 }
 func commandBody(_ input:String, voice:Bool)->String? {
  let words=normalized(input).split(separator:" ").map(String.init)
@@ -40,7 +40,6 @@ func parse(_ input:String, voice:Bool)->Action {
  break
  }
  if let action=messengerIntent(input,s){return action}
- if let action=teachingAction(s){return action}
  if let action=calendarIntent(s){return action}
  if sourceRequest(s){return .openSource}
  if let result=extra(s,input){return result}
@@ -162,29 +161,20 @@ func readTool(_ path:String,_ args:[String])->String {
  private var failures=0
  private var followUntil=Date.distantPast
  private var dialogueUntil=Date.distantPast
- @Published private(set) var learning = LearningStore(UserDefaults.standard.dictionary(forKey:"learnedCommands.v1") as? [String:String] ?? [:])
- private var pendingLearning: String?
- private var learningUntil = Date.distantPast
- func forgetLearned(_ phrase:String){learning.forget(phrase);saveLearned();reply="Команда забыта."}
- private func saveLearned(){UserDefaults.standard.set(learning.mappings,forKey:"learnedCommands.v1")}
- private func resolve(_ text:String, voice:Bool)->Action {
-  if let phrase=commandBody(text,voice:voice),let learned=learning.action(phrase){return learned}
-  return parse(text,voice:voice)
- }
  private func spoken(_ phrase:String)->Action{
- let a=resolve(phrase,voice:true)
- if a == .ignore && pendingLearning != nil && learningUntil>Date(),
-    let body=commandBody(phrase,voice:false),case .teach(let p,let i)?=teachingAction(body),p.isEmpty,!i.isEmpty {return .teach(p,i)}
- if a == .ignore && conversationMode && dialogueUntil>Date() && !phrase.isEmpty {
+ let a=parse(phrase,voice:true)
+ if a != .ignore{return a}
+ if conversationMode && dialogueUntil>Date() && !phrase.isEmpty {
  let follow=parse(phrase,voice:false)
- switch follow {case .question,.stop:return follow;default:return .ignore}
+ if readOnlyIntent(follow) || follow == .stop{return follow}
+ return .question(phrase)
  }
- if a == .ignore && followUntil>Date() && !phrase.isEmpty{
+ if followUntil>Date() && !phrase.isEmpty{
  let follow=parse(phrase,voice:false)
- if case .close = follow{return .ignore} // A close request always needs a fresh wake word.
+ if case .close = follow{return .ignore}
  return follow
  }
- return a
+ return .ignore
  }
  private var memory=[[String:String]]()
  func resetDialogue(){memory.removeAll();dialogueUntil = .distantPast;reply="Начали новый разговор."}
@@ -208,7 +198,7 @@ func readTool(_ path:String,_ args:[String])->String {
  req?.endAudio();task?.cancel();task=nil;req=nil
  }
  func stop(){
- listening=false;pendingLearning=nil;learningUntil = .distantPast;followUntil = .distantPast;dialogueUntil = .distantPast;clear();active+=1;busy=false;status="Микрофон выключен"
+ listening=false;followUntil = .distantPast;dialogueUntil = .distantPast;clear();active+=1;busy=false;status="Микрофон выключен"
  speaker?.stop();speaker=nil
  }
  func listen(){
@@ -229,7 +219,7 @@ func readTool(_ path:String,_ args:[String])->String {
  let id=generation
  status=dialogueUntil>Date() ? "Диалог • можешь продолжить вопрос" : followUntil>Date() ? "Слушаю команду без обращения" : "Слушаю • пауза 2 секунды завершает команду"
  let deadline=max(followUntil,dialogueUntil)
- let waitSeconds=max(0.1,min(21,deadline.timeIntervalSinceNow+0.1))
+ let waitSeconds=max(0.1,min(46,deadline.timeIntervalSinceNow+0.1))
  Task{
  try? await Task.sleep(nanoseconds:UInt64(waitSeconds*1_000_000_000))
  if generation==id && listening && followUntil<Date() && dialogueUntil<Date(){status="Слушаю • пауза 2 секунды завершает команду"}
@@ -260,17 +250,25 @@ func readTool(_ path:String,_ args:[String])->String {
  }
  func run(_ s:String,voice:Bool=false){
  guard !busy else{return}
- let a=voice ? spoken(s):resolve(s,voice:false)
+ let a=voice ? spoken(s):parse(s,voice:false)
  if a == .ignore{return}
+ let permitsActions = !voice || commandBody(s,voice:true) != nil || followUntil>Date()
  followUntil = .distantPast;dialogueUntil = .distantPast;clear();heard=s;busy=true;status="Выполняю";active+=1
  let id=active
  Task{
- var response=await perform(a)
- guard id==active else{return}
- if response=="Не нашёл приложение или папку.",case .open = a,let phrase=commandBody(s,voice:false),mayLearn(phrase){
-  pendingLearning=phrase;learningUntil=Date().addingTimeInterval(60)
-  response="Не понял, что открыть. Скажи: «Это новая команда, тебе нужно…» и объясни действие."
+ var response:String
+ if Components.shared.ai && shouldUseAI(a) {
+  status="Думаю"
+  response=await chat(s,permitsActions:permitsActions,requestID:id)
+ } else {
+  response=await perform(a)
+  if Components.shared.ai && (response=="Не нашёл приложение или папку." || response.hasPrefix("Не нашёл такую запущенную")) {
+   status="Уточняю"
+   response=await chat(s,permitsActions:permitsActions,requestID:id)
+  }
  }
+ guard id==active else{return}
+ if readOnlyIntent(a) {remember(s,response)}
  reply=response
  let skip=fast && (response=="Открываю." || response=="Готово." || response=="Открываю результаты поиска.")
  if sound && Components.shared.voice && !skip && !response.isEmpty {
@@ -286,12 +284,9 @@ func readTool(_ path:String,_ args:[String])->String {
  }catch{if id==active{reply += "\nПроверь голос в разделе «Компоненты»."}}
  }
  guard id==active else{return}
- if pendingLearning != nil && learningUntil>Date(){
- switch a {case .teach,.unrecognized,.open:learningUntil=Date().addingTimeInterval(60);default:break}
- }
  if voice && a == .hello{followUntil=Date().addingTimeInterval(8)}
- if voice && conversationMode && Components.shared.ai {
- if case .question = a {dialogueUntil=Date().addingTimeInterval(20)}
+ if voice && conversationMode && Components.shared.ai && a != .stop && a != .hello{
+  dialogueUntil=Date().addingTimeInterval(45)
  }
  busy=false;status="Готов";if listening{listen()}
  }
@@ -303,19 +298,7 @@ func readTool(_ path:String,_ args:[String])->String {
   let folder=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/JarvisLocal/ProjectSource")
   guard FileManager.default.fileExists(atPath:folder.path),NSWorkspace.shared.open(folder) else{return "Исходники закрыты в репозитории владельца. Эта сборка не содержит исходный код."}
   return "Открываю исходники Jarvis."
- case .unrecognized(let phrase):
-  if mayLearn(phrase){pendingLearning=phrase;learningUntil=Date().addingTimeInterval(60);return "Не знаю эту команду. Скажи: «Это новая команда, тебе нужно…» и объясни действие."}
-  return "Уточни команду."
- case .teach(let phrase,let instruction):
-  let p=phrase.isEmpty && learningUntil>Date() ? pendingLearning : phrase
-  guard let p=p,!p.isEmpty else{return "Сначала назови новую команду или скажи «Запомни команду ... означает ...»."}
-  if instruction.isEmpty{
-   guard mayLearn(p) else{return "Нельзя менять встроенную команду."}
-   pendingLearning=p;learningUntil=Date().addingTimeInterval(60);return "Что должна делать команда «"+p+"»?"
-  }
-  guard learning.teach(p,instruction) else{return "Не могу запомнить это действие. Можно обучить открытию исходников, известных программ, закрытию одной программы, времени, батарее, таймеру или громкости. Нельзя менять встроенные команды или запускать код."}
-  saveLearned();pendingLearning=nil;learningUntil = .distantPast
-  return "Запомнил: «"+p+"» означает «"+normalized(instruction)+"». Скажи команду с обращением «Джарвис»."
+ case .unrecognized(let phrase):return await chat(phrase,permitsActions:false,requestID:active)
  case .cancelTimer:countdown?.cancel();timerEnd=nil;return "Таймер отменён."
  case .timer(let seconds):
  countdown?.cancel();timerEnd=Date().addingTimeInterval(Double(seconds))
@@ -372,26 +355,49 @@ func readTool(_ path:String,_ args:[String])->String {
  case .search(let q):
  var url=URLComponents(string:"https://www.google.com/search")!;url.queryItems=[URLQueryItem(name:"q",value:q)]
  return NSWorkspace.shared.open(url.url!) ? "Открываю результаты поиска." : "Не удалось открыть браузер."
- case .question(let q):return await chat(q)
+ case .question(let q):return await chat(q,permitsActions:false,requestID:active)
  default:return "Уточни команду или число."
  }
  }
- func chat(_ q:String) async ->String{
+ private func remember(_ q:String,_ answer:String){
+  memory += [["role":"user","content":String(q.prefix(600))],["role":"assistant","content":String(answer.prefix(900))]]
+  memory=Array(memory.suffix(8))
+ }
+ func chat(_ q:String,permitsActions:Bool,requestID:Int) async ->String{
  let c=Components.shared
  guard c.ai else{c.visible=true;return "Чтобы беседовать, установи локальный ИИ в разделе «Компоненты»."}
  do{try await c.launch()}catch{return error.localizedDescription}
- var r=URLRequest(url:URL(string:c.base+"/api/chat")!,timeoutInterval:80)
+ guard active==requestID else{return ""}
+ var r=URLRequest(url:URL(string:c.base+"/api/chat")!,timeoutInterval:100)
  r.httpMethod="POST";r.setValue("application/json",forHTTPHeaderField:"Content-Type")
- let user=["role":"user","content":q]
- let msgs=[["role":"system","content":"Ты спокойный, уверенный и тактичный русскоязычный голосовой помощник. Отвечай по делу, короткими ясными предложениями, с лёгкой сдержанной интонацией. Не повторяй и не пересказывай слова пользователя; сразу отвечай на вопрос. Помни предыдущие реплики. Без лишней разметки. Ты только беседуешь и не выполняешь действий. Если просят управлять Mac или команда неясна, подскажи точную команду (например, «Джарвис, закрой Telegram» или «Джарвис, закрой текущую программу»), но никогда не утверждай, что уже выполнил действие."]]+memory.suffix(12)+[user]
+ let user=["role":"user","content":String(q.prefix(4400))]
+ let instruction=DialoguePlan.prompt+(explicitInformationQuestion(q) ? "\nПоследний запрос — информационный или запрет. Верни kind=reply и объясни, не выполняй действие." : "")
+ let msgs=[["role":"system","content":instruction]]+memory.suffix(6)+[user]
  do{
- r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"messages":msgs,"options":["num_predict":fast ? 160 : 300]])
- let (data,_)=try await URLSession.shared.data(for:r)
- if let j=try JSONSerialization.jsonObject(with:data) as? [String:Any],let m=j["message"] as? [String:Any],let t=m["content"] as? String{
- memory += [user,["role":"assistant","content":t]];memory=Array(memory.suffix(12));return conciseAnswer(String(t.prefix(fast ? 680 : 1200)),q)}
- }catch{}
- return "ИИ не ответил. Проверь локальный ИИ в разделе «Компоненты»."
+ r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"format":DialoguePlan.schema,"messages":msgs,"options":["num_predict":fast ? 250 : 480,"temperature":0.2,"num_ctx":4096]])
+ let (data,http)=try await URLSession.shared.data(for:r)
+ guard active==requestID else{return ""}
+ guard (http as? HTTPURLResponse)?.statusCode==200,
+ let j=try JSONSerialization.jsonObject(with:data) as? [String:Any],let m=j["message"] as? [String:Any],
+ let t=m["content"] as? String,let plan=DialoguePlan.decode(t) else{return "Не удалось разобрать ответ ИИ. Скажи ещё раз."}
+ var result:String
+ if plan.kind=="reply"{
+  result=conciseAnswer(String(plan.answer.prefix(fast ? 900 : 1800)),q)
+  if result.isEmpty{result="Уточни, пожалуйста, что ты имеешь в виду."}
+ }else if let a=plan.action(){
+  if explicitInformationQuestion(q) && !readOnlyIntent(a){result="Я не буду выполнять это действие. Могу объяснить, как сделать это вручную."}
+  else if !permitsActions && !readOnlyIntent(a){result="Для этого действия обратись ко мне: «Джарвис, "+plan.command+"»."}
+  else if !readOnlyIntent(a) && !approveInferredAction(plan.command){result="Отменено."}
+  else{
+   guard active==requestID else{return ""}
+   result=await perform(a)
+  }
+ }else{result="Уточни, пожалуйста, что именно нужно сделать."}
+ guard active==requestID else{return ""}
+ remember(q,result);return result
+ }catch{return "ИИ не ответил. Проверь локальный ИИ в разделе «Компоненты»."}
  }
+
 }
 struct Console:View{
  @ObservedObject var pilot:Pilot
@@ -413,13 +419,6 @@ struct Console:View{
  Button("Добавить контакт Telegram…"){pilot.reply=bindMessenger(.telegram)}
  Button("Добавить личный чат Discord…"){pilot.reply=bindMessenger(.discord)}
  }.fixedSize()
- Menu("Обучение"){
- Text("Команд: "+String(pilot.learning.mappings.count))
- Button("Как обучить"){pilot.reply="Скажи: «Джарвис, запомни команду мой браузер означает открой Safari»."}
- ForEach(pilot.learning.mappings.keys.sorted(),id: \.self){key in
- Button("Забыть «"+key+"»"){pilot.forgetLearned(key)}
- }
- }.fixedSize()
  Button("Команды"){pilot.guide.toggle()}.popover(isPresented:$pilot.guide){Text(help).padding(24).frame(width:410)}
  Toggle("Голос",isOn:$pilot.sound).toggleStyle(.switch).controlSize(.small)}
  HStack{
@@ -429,7 +428,7 @@ struct Console:View{
  if let end=pilot.timerEnd{Text(end,style:.timer).monospacedDigit();Button("Отменить"){pilot.run("отмени таймер")}.disabled(pilot.busy)}
  }.foregroundStyle(.secondary)
  HStack {
- Toggle("Свободный диалог (20 сек)",isOn:$pilot.conversationMode).controlSize(.small)
+ Toggle("Свободный диалог (45 сек)",isOn:$pilot.conversationMode).controlSize(.small)
  Spacer()
  Button("Новый разговор"){pilot.resetDialogue()}.controlSize(.small).disabled(pilot.busy)
  }.foregroundStyle(.secondary)
@@ -442,7 +441,7 @@ struct Console:View{
  Text(pilot.heard.isEmpty ? "«Джарвис, открой Сафари»":pilot.heard).foregroundStyle(.secondary).lineLimit(1)
  ScrollView{Text(pilot.reply).font(.system(size:19,weight:.medium)).multilineTextAlignment(.center).frame(maxWidth:.infinity)}.frame(height:78)
  HStack{
- TextField("Напиши команду без обращения…",text:$pilot.input).textFieldStyle(.plain).onSubmit{send()}
+ TextField("Спроси что угодно или дай команду…",text:$pilot.input).textFieldStyle(.plain).onSubmit{send()}
  Button{send()}label:{Image(systemName:"arrow.up.circle.fill").font(.title2)}.buttonStyle(.plain).foregroundStyle(blue).disabled(pilot.busy)
  }.padding(12).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
  HStack{
@@ -466,9 +465,9 @@ struct Console:View{
  }
  func send(){if !pilot.input.isEmpty && !pilot.busy{pilot.run(pilot.input);pilot.input=""}}
  var help:String{"""
- Обучение: «Джарвис, запомни команду мой браузер означает открой Safari». Неизвестную команду можно объяснить: «Это новая команда, тебе нужно открыть свои исходники». Команды хранятся локально.
+ Свободная речь: спрашивай о чём угодно, например «Как дела?», «Что посоветуешь на вечер?» или «Сколько энергии осталось у Мака?». Локальный ИИ понимает смысл фразы и предлагает поддерживаемое действие. Неясные действия подтверждаются перед выполнением.
 
- Скажи «Джарвис» и команду одной фразой или после приветствия дай команду в течение 8 секунд. Для закрытия программы повторяй «Джарвис». В режиме диалога после ответа ИИ можно продолжить разговор в течение 20 секунд без повторного обращения; системные действия требуют слова «Джарвис».
+ Скажи «Джарвис» и команду одной фразой или после приветствия дай команду в течение 8 секунд. Для закрытия программы повторяй «Джарвис». В режиме диалога после ответа ИИ можно продолжить разговор в течение 45 секунд без повторного обращения; системные действия требуют слова «Джарвис».
  
  Открой Сафари, Телеграм, Дискорд, Стим, Роблокс, Заметки, настройки, почту, календарь, калькулятор, код, загрузки, документы или Ютуб.
  
@@ -520,7 +519,7 @@ struct Tray:View {
  @StateObject private var pilot=Pilot()
  @StateObject private var updates=Updates()
  init(){
- if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();testLearning();testBinaryUpdate();testCalendar();testVoiceTiming();testMessengers();exit(0)}
+ if CommandLine.arguments.contains("--test"){testParser();testParts();testReleasePolicy();testDialogue();testBinaryUpdate();testCalendar();testVoiceTiming();testMessengers();exit(0)}
  if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--make-icon" {
   do { try makeJarvisIconSet(URL(fileURLWithPath:CommandLine.arguments[2]));exit(0) }
   catch { fputs("Icon generation failed\n",stderr);exit(1) }

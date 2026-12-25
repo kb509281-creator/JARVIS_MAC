@@ -186,7 +186,7 @@ func weather(_ phrase:String) async ->String {
  if let r=phrase.range(of:" в ",options:.backwards){
  city=String(phrase[r.upperBound...]).split(separator:" ").filter{!["сегодня","сейчас","завтра","будет","погода"].contains($0)}.joined(separator:" ")
  }
- let names=["хожув":"Chorzów","хожуве":"Chorzów","катовице":"Katowice","киеве":"Kyiv","варшаве":"Warsaw"]
+ let names=["киев":"Kyiv","варшава":"Warsaw","хожув":"Chorzów","хожуве":"Chorzów","катовице":"Katowice","катовица":"Katowice","катовицах":"Katowice","киеве":"Kyiv","варшаве":"Warsaw"]
  do{
  let places=try await fetch(address("https://geocoding-api.open-meteo.com/v1/search",["name":names[normalized(city)] ?? city,"count":"1","language":"ru"]),Locations.self)
  guard let c=places.results?.first else{return "Не нашёл город. Укажи название в начальной форме."}
