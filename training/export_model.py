@@ -1,6 +1,6 @@
 """Exports the trained weights into standalone Swift and Python runtimes."""
 import ast, json, pathlib, base64, struct
-from train_intents import ROOT
+from train_intents import ROOT,TRAIN,norm
 m=json.loads((ROOT/'training'/'weights.json').read_text())
 # Extract exact word-guard sets from source, then emit the same gates in both implementations.
 tree=ast.parse((ROOT/'training'/'train_intents.py').read_text())
@@ -18,6 +18,10 @@ for n in guard.body:
         k=n.test.comparators[0].value
         gates[k]=[sets[(x.lineno,x.col_offset)] for x in ast.walk(n) if isinstance(x,ast.Set)]
 gates['help'][0]=sorted(set(gates['help'][0])-{'команд','команды','возможности','умения','вмієш'})
+# Conservative vocabulary from training + generic courtesy words. Any unfamiliar
+# payload/context must go through the ordinary conversational path, not ML auto-route.
+generic=set('эй ну слушай пожалуйста будь добр джарвис jarvis скажи мне а сейчас еще можешь можно прошу давай так именно вообще мой моя мои моего моем у нас же то там на по вот really please kindly now just my me the a is are you can could tell show right проведи проведите сделай сделайте проверь проверьте покажи покажите назови назовите сообщи сообщите глянь посмотри подскажи підкажи кажи tell me more точно реальное нынешнее текущая текущее текущую текущий текущего сегодняшнее сегодняшнего сегодняшнюю нынешняя нынче сегодня сейчас тепер зараз сьогодні сегодняший ещё еще только просто именно реально немного разок сразу щас какой какого какие сколько какое что ж же ли уж'.split())
+vocab={k:sorted(generic|{word for phrase in TRAIN[k] for word in norm(phrase).split()}) for k in gates}
 weights=m['weights'];bias=m['bias']
 PYHEAD='''# Generated synthetic intent model. No user data. Read-only categories only.
 import math
@@ -26,7 +30,8 @@ WEIGHTS = %r
 BIAS = %r
 DENY = set(%r)
 GATES = %r
-'''%(m['labels'],weights,bias,sorted(set(deny)),gates)
+VOCAB = %r
+'''%(m['labels'],weights,bias,sorted(set(deny)),gates,vocab)
 PYBODY='''
 def predict(text):
     if len(text)>140 or any(c in text for c in '"“”«»\\n\\r'):return None
@@ -44,6 +49,7 @@ def predict(text):
     order=sorted(range(len(scores)),key=scores.__getitem__);top=order[-1]
     k=LABELS[top];score=scores[top]
     if k=='other' or score-scores[order[-2]]<1.4 or 1/sum(math.exp(v-score) for v in scores)<.8:return None
+    if not words.issubset(VOCAB[k]):return None
     if k=='help' and ('в' in words or 'in' in words):return None
     if k=='hello' and len(words)>6:return None
     if not all(words & set(g) for g in GATES[k]):return None
@@ -51,6 +57,7 @@ def predict(text):
 '''
 (ROOT/'portable'/'fast_intent.py').write_text(PYHEAD+PYBODY)
 j=lambda x:json.dumps(x,ensure_ascii=False,separators=(',',':'))
+vocab_lines=',\n'.join(j(k)+': Set('+j(words)+')' for k,words in vocab.items())
 gate_lines=',\n'.join(j(k)+': ['+','.join('Set('+j(g)+')' for g in gs)+']' for k,gs in gates.items())
 SWHEAD='''import Foundation
 // Generated synthetic intent model. No user data. Read-only categories only.
@@ -69,6 +76,9 @@ private let intentWeights: [[Double]] = {
 }()
 private let intentBias: [Double] = '''+j(bias)+'''
 private let intentDeny = Set('''+j(sorted(set(deny)))+''')
+private let intentVocabulary: [String:Set<String>] = [
+'''+vocab_lines+'''
+]
 private let intentGates: [String:[Set<String>]] = [
 '''+gate_lines+'''
 ]
@@ -96,6 +106,7 @@ func fastIntent(_ input:String)->String? {
     guard let top=order.last else{return nil}
     let k=intentLabels[top],score=scores[top]
     guard k != "other",score-scores[order[order.count-2]]>=1.4,1/scores.reduce(0.0,{$0+exp($1-score)})>=0.8,let gates=intentGates[k] else{return nil}
+    guard let vocabulary=intentVocabulary[k],words.isSubset(of:vocabulary) else{return nil}
     if k=="help" && (!words.isDisjoint(with:["в","in"])){return nil}
     if k=="hello" && words.count>6{return nil}
     guard gates.allSatisfy({!words.isDisjoint(with:$0)}) else{return nil}

@@ -1,8 +1,8 @@
 {
   "count": 100,
-  "accepted": 37,
+  "accepted": 28,
   "wrong": 0,
-  "median_ms": 0.0911545,
+  "median_ms": 0.089277,
   "results": [
     {
       "phrase": "так сколько сейчас у нас времени",
@@ -61,8 +61,8 @@
     {
       "phrase": "время которое сейчас у нас",
       "expected": "clock",
-      "fast": "clock",
-      "parser": "clock"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "скажи мне какое число сегодня",
@@ -97,8 +97,8 @@
     {
       "phrase": "яке число нині сьогодні",
       "expected": "date",
-      "fast": "date",
-      "parser": "date"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "скажи сегодняшнюю дату мне",
@@ -169,8 +169,8 @@
     {
       "phrase": "hello my assistant",
       "expected": "hello",
-      "fast": "hello",
-      "parser": "hello"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "hi are you there",
@@ -181,8 +181,8 @@
     {
       "phrase": "ти мене чуєш привіт",
       "expected": "hello",
-      "fast": "hello",
-      "parser": "hello"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "что же ты умеешь вообще",
@@ -199,8 +199,8 @@
     {
       "phrase": "какие же у тебя команды есть",
       "expected": "help",
-      "fast": "help",
-      "parser": "help"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "покажи мне твои функции",
@@ -229,14 +229,14 @@
     {
       "phrase": "which commands can you do",
       "expected": "help",
-      "fast": "help",
-      "parser": "help"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "list all your capabilities",
       "expected": "help",
-      "fast": "help",
-      "parser": "help"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "що саме ти вмієш",
@@ -271,8 +271,8 @@
     {
       "phrase": "проверку состояния ноутбука сделай",
       "expected": "diagnostics",
-      "fast": "diagnostics",
-      "parser": "diagnostics"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "покажи состояние моего компьютера",
@@ -283,8 +283,8 @@
     {
       "phrase": "систему на ноутбуке проверь",
       "expected": "diagnostics",
-      "fast": "diagnostics",
-      "parser": "diagnostics"
+      "fast": null,
+      "parser": "chat"
     },
     {
       "phrase": "system health check please",
