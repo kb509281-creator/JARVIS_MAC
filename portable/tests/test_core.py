@@ -88,6 +88,16 @@ class CoreTests(unittest.TestCase):
         self.assertIn("music.apple.com/search", self.j.handle("найди музыку для отдыха"))
         self.assertEqual(len(self.opened), 1)
         self.assertIn("music.apple.com/search",self.opened[0])
+    def test_favorite_playlist_exact(self):
+        link="https://music.apple.com/library/playlist/p.example"
+        self.assertIn("Сохранил",self.j.handle("запомни любимые песни "+link))
+        self.j.handle("открой любимые песни")
+        self.assertEqual(self.opened,[link])
+        self.assertEqual(State(self.path).favorite_playlist,link)
+        self.assertIn("Укажи ссылку",self.j.handle("запомни любимые песни https://music.apple.com.evil.example/playlist/p.example"))
+    def test_tab_url_keeps_case_and_query(self):
+        intent=parse("открой новую вкладку https://example.com/AbC?q=Test")
+        self.assertEqual(intent,Intent("tab_open","https://example.com/AbC?q=Test"))
     def test_stop_cancels(self):
         event = threading.Event()
         self.j.handle("стоп", event)

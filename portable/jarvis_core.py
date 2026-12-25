@@ -52,6 +52,12 @@ def parse(text: str, voice: bool = False) -> Intent:
     raw = re.sub(r"^(?:(?:ну давай|а можешь|можешь|пожалуйста|будь добр|давай)[\s,]+)+", "", raw, flags=re.I)
     raw = re.sub(r"(?<!\w)пожалуйста(?!\w)[\s,]*", "", raw, flags=re.I).strip(" ,")
     n = normalize(raw)
+    direct_tab = re.fullmatch(r"(?:открой|открыть|создай)\s+(?:новую\s+)?вкладку(?:\s+с)?\s+(https?://\S+)", raw, re.I)
+    if direct_tab:
+        return Intent("tab_open",direct_tab[1])
+    favorite_link = re.fullmatch(r"(?:запомни|укажи)\s+любимые песни\s+(https://\S+)",raw,re.I)
+    if favorite_link:
+        return Intent("favorite_link",favorite_link[1])
     if n in ("", "привет", "ты тут", "ты здесь"):
         return Intent("hello")
     if n in ("стоп", "остановись", "отмена", "перестань", "не надо", "отмени", "перестань слушать"):
@@ -127,6 +133,7 @@ class State:
         self.contacts: dict[str, str] = {}
         self.other_contacts: dict[str,dict[str,str]]={"whatsapp":{},"discord":{}}
         self.search_folder: str|None=None
+        self.favorite_playlist: str|None=None
         if path.exists():
             try:
                 d = json.loads(path.read_text(encoding="utf-8"))
@@ -135,6 +142,7 @@ class State:
                 self.reminders = [x for x in d.get("reminders", []) if isinstance(x, dict) and isinstance(x.get("due"), (int, float)) and isinstance(x.get("text"), str)][-500:]
                 self.contacts = {k: v for k, v in d.get("contacts", {}).items() if isinstance(k, str) and isinstance(v, str) and USERNAME.fullmatch(v)}
                 self.search_folder=d.get("search_folder") if isinstance(d.get("search_folder"),str) else None
+                self.favorite_playlist=d.get("favorite_playlist") if isinstance(d.get("favorite_playlist"),str) and valid_music_link(d["favorite_playlist"]) else None
                 for svc in self.other_contacts:
                     self.other_contacts[svc]={k:v for k,v in d.get("other_contacts",{}).get(svc,{}).items() if isinstance(k,str) and isinstance(v,str) and valid_other(svc,v)}
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
@@ -142,11 +150,21 @@ class State:
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"mode": self.mode, "notes": self.notes[-500:], "reminders": self.reminders[-500:], "contacts": self.contacts,"other_contacts":self.other_contacts,"search_folder":self.search_folder}, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.write_text(json.dumps({"mode": self.mode, "notes": self.notes[-500:], "reminders": self.reminders[-500:], "contacts": self.contacts,"other_contacts":self.other_contacts,"search_folder":self.search_folder,"favorite_playlist":self.favorite_playlist}, ensure_ascii=False, indent=2), encoding="utf-8")
         tmp.replace(self.path)
 
 def url_search(base: str, key: str, value: str) -> str:
     return base + "?" + urllib.parse.urlencode({key: value})
+
+def valid_music_link(value: str) -> bool:
+    try:
+        u=urllib.parse.urlsplit(value)
+        return (u.scheme=="https" and u.hostname=="music.apple.com" and not u.username and not u.password
+                and u.port in (None,443) and not u.query and not u.fragment and len(value)<=512
+                and bool(re.fullmatch(r"/(?:[a-z]{2}/)?(?:library/)?playlist/[A-Za-z0-9._%/-]+",u.path))
+                and not any(x in (".","..") for x in urllib.parse.unquote(u.path).split("/")))
+    except ValueError:
+        return False
 
 def valid_other(service:str,value:str)->bool:
     if service=="whatsapp":return bool(re.fullmatch(r"[1-9][0-9]{7,14}",value))
@@ -438,8 +456,22 @@ class Jarvis:
             v = re.sub(r"^(?:для|настроение)\s+", "", v, flags=re.I)
             url = url_search("https://music.apple.com/search", "term", v)
             return self._open(url)+" Каталог Apple Music; воспроизведение нужно запустить в авторизованной медиатеке.\n"+url
+        if k == "favorite_link":
+            if not valid_music_link(v):return "Укажи ссылку на существующий плейлист с сайта music.apple.com, без параметров."
+            self.state.favorite_playlist=v
+            self.state.save()
+            return "Сохранил ссылку на любимый плейлист. Команда «открой любимые песни» теперь открывает именно его."
         if k == "favorites":
-            return self._open("https://music.apple.com/library")+" В авторизованной медиатеке выбери «Любимые песни». Автоматическое воспроизведение здесь не поддерживается."
+            if self.state.favorite_playlist:
+                return self._open(self.state.favorite_playlist)+" Это сохранённый плейлист Apple Music. Воспроизведение в авторизованной медиатеке запускается вручную."
+            return self._open("https://music.apple.com/library")+" В медиатеке выбери «Любимые песни», скопируй ссылку и скажи «запомни любимые песни ССЫЛКА», чтобы дальше открывать именно этот плейлист."
+        if k == "tab_open":
+            if self.browser_bridge is None:
+                return "Сначала подключи расширение Jarvis Browser Bridge через кнопку «Браузер»."
+            parsed=urllib.parse.urlsplit(v)
+            if parsed.scheme not in ("http","https") or not parsed.hostname or parsed.username or parsed.password:
+                return "Нужен обычный адрес HTTP(S), без учётных данных."
+            return self.browser_bridge.execute("open",v,cancel=cancel)
         if k == "news":
             return fetch_news(cancel)
         if k == "tab":

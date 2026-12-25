@@ -229,8 +229,14 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool, ui_test: 
     root.after(250, poll)
     entry.focus_set()
     if ui_test:
-        root.update_idletasks()
-        if root.winfo_width() < 630 or not entry.winfo_ismapped():raise RuntimeError("UI layout failed")
+        # On an Xvfb/CI display the first Map/Configure events can arrive after
+        # idle layout. Observe a real mapped window before validating geometry.
+        for _ in range(10):
+            root.update()
+            if root.winfo_width() >= 630 and entry.winfo_ismapped():break
+            time.sleep(0.05)
+        if root.winfo_width() < 630 or not entry.winfo_ismapped():
+            raise RuntimeError(f"UI layout failed: width={root.winfo_width()}, height={root.winfo_height()}, entry={entry.winfo_ismapped()}")
         root.after(100,quit_)
     root.mainloop()
 
