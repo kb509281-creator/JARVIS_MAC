@@ -55,3 +55,6 @@ python3 -m unittest discover -s tests -v
 
 Automated checks cover 28 Python tests, packaged CLI smoke tests, browser target selection and GUI startup on supported CI images. Native Windows installation, real browser/Telegram/Ollama integration and local speech engines still require testing with the user’s actual device and accounts.
 
+
+## Vision in build 13
+The **Визуальный ИИ** button downloads the optional Qwen 2.5 VL 3B model (about 3.2 GB) through an already installed local Ollama. **Анализ снимка** opens a file chooser; choose a specific screenshot of your own window and confirm. One local image is analyzed, no continuous capture and no remote API. This is not automatic live capture. Installed app launch additionally resolves exact Start menu or Linux desktop-entry names; closing remains limited to supported window adapters. Favorite-track queries open the exact saved playlist with manual playback.

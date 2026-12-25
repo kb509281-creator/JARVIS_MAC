@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 VERSION="1.4"
-BUILD=12
+BUILD=13
 PINNED_KEY="Wu1mrSo+QXcFFbvvS0nN5eJtkmHWxMQy86++quBUyo0="
 PRIVATE_RELEASES="https://github.com/kb509281-creator/JARVIS_MAC/releases/latest"
 PUBLIC_CHANNEL="https://github.com/kb509281-creator/JARVIS_UPDATES/releases/latest/download/"
