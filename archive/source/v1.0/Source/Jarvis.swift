@@ -1,0 +1,337 @@
+import SwiftUI
+import AppKit
+import Speech
+import AVFoundation
+import UniformTypeIdentifiers
+
+var links:[String:String] {
+ get {UserDefaults.standard.dictionary(forKey:"shortcuts") as? [String:String] ?? [:]}
+ set {UserDefaults.standard.set(newValue,forKey:"shortcuts")}
+}
+func latency(_ a:Action)->UInt64 {
+ switch a{
+ case .open,.mute,.step,.clock,.date,.battery,.stop:return 340000000
+ case .volume:return 510000000
+ case .search,.question:return 950000000
+ default:return 780000000
+ }
+}
+
+let apps = ["слак":"com.tinyspeck.slackmacgap","фото":"com.apple.Photos","погоду":"com.apple.weather","карты":"com.apple.Maps","напоминания":"com.apple.reminders","часы":"com.apple.clock","терминал мак":"com.apple.Terminal","чат джи пи ти":"com.openai.codex","чат джипити мак":"com.openai.codex","safari":"com.apple.Safari","discord":"com.hnc.Discord","steam":"com.valvesoftware.steam","telegram":"ru.keepcoder.Telegram","chatgpt":"com.openai.codex","сафари":"com.apple.Safari","браузер":"com.apple.Safari","телеграм":"ru.keepcoder.Telegram","телеграмм":"ru.keepcoder.Telegram","стим":"com.valvesoftware.steam","дискорд":"com.hnc.Discord","заметки":"com.apple.Notes","калькулятор":"com.apple.calculator","музыку":"com.apple.Music","настройки":"com.apple.systempreferences","календарь":"com.apple.iCal","почту":"com.apple.mail","код":"com.microsoft.VSCode","файндер":"com.apple.finder","чат джипити":"com.openai.codex","чат gpt":"com.openai.codex","роблокс":"com.roblox.RobloxPlayer"]
+let sites = ["ютуб":"https://www.youtube.com","youtube":"https://www.youtube.com","гугл":"https://www.google.com","чат":"https://chatgpt.com"]
+enum Action:Equatable {
+ case timer(Int),cancelTimer,ignore, hello, stop, clock, date, battery, mute(Bool), volume(Int), step(Int), open(String), search(String), question(String), unknown
+}
+func parse(_ input:String, voice:Bool)->Action {
+ let words=input.lowercased().replacingOccurrences(of:"ё",with:"е").split{!$0.isLetter && !$0.isNumber}.map(String.init)
+ let wake=["джарвис","джарвес","джервис","jarvis","джарвисc"]
+ let idx=words.firstIndex(where:wake.contains)
+ if voice && idx != 0 && !(idx==1 && ["эй","привет","слушай"].contains(words.first ?? "")) {return .ignore}
+ let s=words.dropFirst((idx==0 || idx==1) ? (idx!+1) : 0).joined(separator:" ")
+ if s=="отмени таймер" || s=="сбрось таймер"{return .cancelTimer}
+ for prefix in ["поставь таймер на ","таймер на ","таймер "] where s.hasPrefix(prefix) {
+ let parts=s.dropFirst(prefix.count).split(separator:" ")
+ guard parts.count==2 else{return .unknown}
+ let names=["одну":1,"один":1,"две":2,"два":2,"три":3,"четыре":4,"пять":5,"десять":10,"пятнадцать":15,"двадцать":20,"тридцать":30]
+ guard let n=Int(parts[0]) ?? names[String(parts[0])],(1...86400).contains(n) else{return .unknown}
+ let k=parts[1].hasPrefix("минут") ? 60 : parts[1].hasPrefix("секунд") ? 1 : parts[1].hasPrefix("час") ? 3600 : 0
+ if (1...86400).contains(n*k){return .timer(n*k)}
+ }
+ switch s {
+ case "","привет","ты тут","ты здесь":return .hello
+ case "отключись","перестань слушать","стоп","выключи микрофон":return .stop
+ case "который час","время","сколько времени","сколько сейчас времени":return .clock
+ case "дата","какое сегодня число","какой сегодня день":return .date
+ case "заряд","сколько заряда","какой заряд","заряд батареи","батарея":return .battery
+ case "выключи звук","без звука":return .mute(true)
+ case "включи звук","верни звук":return .mute(false)
+ case "громче","сделай громче":return .step(10)
+ case "тише","сделай тише":return .step(-10)
+ default:break
+ }
+ for p in ["громкость ","установи громкость ","поставь громкость на ","громкость на "] where s.hasPrefix(p) {
+ let n=String(s.dropFirst(p.count)).split(separator:" ").first.map(String.init) ?? ""
+ if let i=Int(n) ?? ["ноль":0,"десять":10,"двадцать":20,"тридцать":30,"сорок":40,"пятьдесят":50,"шестьдесят":60,"семьдесят":70,"восемьдесят":80,"девяносто":90,"сто":100][n], (0...100).contains(i){return .volume(i)}
+ }
+ for p in ["открой ","запусти ","включи "] where s.hasPrefix(p) {
+ let n=String(s.dropFirst(p.count))
+ if links[n] != nil || apps[n] != nil || sites[n] != nil || ["загрузки","документы","рабочий стол"].contains(n){return .open(n)}
+ return .unknown
+ }
+ for p in ["найди в интернете ","найди ","загугли "] where s.hasPrefix(p){return .search(String(s.dropFirst(p.count)))}
+ if s.hasPrefix("вопрос "){return .question(String(s.dropFirst(7)))}
+ return .unknown
+}
+func testParser(){
+ let tests:[(String,Action)]=[("Джарвис таймер на пять минут",.timer(300)),("Джарвис таймер на 20 секунд",.timer(20)),("Джарвис отмени таймер",.cancelTimer),("Джарвис открой ChatGPT",.open("chatgpt")),("Джарвис таймер на 99 часов",.unknown),("Привет, Джарвис!",.hello),("Джарвис, открой Сафари!",.open("сафари")),("Джарвис громкость 40%",.volume(40)),("Джарвис, громкость на пятьдесят",.volume(50)),("Джарвис открой терминал",.unknown),("включи звук",.ignore),("Джарвис выключи звук",.mute(true)),("Джарвис тише",.step(-10)),("Джарвис стоп",.stop),("Jarvis вопрос как дела",.question("как дела")),("Джарвис найди в интернете тест",.search("тест")),("не слушай джарвис открой стим",.ignore),("Джарвис громкость 130",.unknown),("Джарвис заряд",.battery)]
+ for (s,a) in tests {precondition(parse(s,voice:true)==a,s)}
+ let start=Date()
+ for _ in 0..<500 {for (s,a) in tests {precondition(parse(s,voice:true)==a)}}
+ print("OK",tests.count,"mean parser ms",Date().timeIntervalSince(start)*1000/Double(500*tests.count))
+}
+func readTool(_ path:String,_ args:[String])->String {
+ let p=Process(),out=Pipe()
+ p.executableURL=URL(fileURLWithPath:path);p.arguments=args;p.standardOutput=out;p.standardError=FileHandle.nullDevice
+ do{try p.run();let data=out.fileHandleForReading.readDataToEndOfFile();p.waitUntilExit()
+ if p.terminationStatus==0{return String(decoding:data,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)}}catch{}
+ return "ERROR"
+}
+@MainActor final class Pilot:ObservableObject {
+ @Published var input=""
+ @Published var guide=false
+ @Published var listening=false
+ @Published var status="Ожидаю запуска"
+ @Published var reply="Кирилл, я готов. Включи микрофон или напиши команду."
+ @Published var heard=""
+ @Published var network=false
+ @Published var sound=true
+ @Published var fast=true
+ @Published var timerEnd:Date?
+ private var countdown:Task<Void,Never>?
+ func bind(){
+ let panel=NSOpenPanel();panel.allowedContentTypes=[.applicationBundle];panel.directoryURL=URL(fileURLWithPath:"/Applications")
+ panel.message="Выбери программу для голосового запуска"
+ guard panel.runModal() == .OK,let url=panel.url,let id=Bundle(url:url)?.bundleIdentifier else{return}
+ let alert=NSAlert();alert.messageText="Как называть программу?"
+ let field=NSTextField(frame:NSRect(x:0,y:0,width:270,height:26));field.stringValue=url.deletingPathExtension().lastPathComponent
+ alert.accessoryView=field;alert.addButton(withTitle:"Добавить");alert.addButton(withTitle:"Отмена")
+ guard alert.runModal() == .alertFirstButtonReturn else{return}
+ let alias=field.stringValue.lowercased().replacingOccurrences(of:"ё",with:"е").split{!$0.isNumber && !$0.isLetter}.joined(separator:" ")
+ guard !alias.isEmpty,sites[alias]==nil,apps[alias]==nil,!["загрузки","документы","рабочий стол"].contains(alias) else{reply="Выбери другое имя, это уже занято.";return}
+ links[alias]=id;reply="Теперь скажи «Джарвис, открой "+alias+"»."
+ }
+ @Published var busy=false
+ private var engine=AVAudioEngine()
+ private var task:SFSpeechRecognitionTask?
+ private var req:SFSpeechAudioBufferRecognitionRequest?
+ private var installed=false
+ private var generation=0
+ private var debounce:Task<Void,Never>?
+ private var speaker:Process?
+ private var active=0
+ private var failures=0
+ private var followUntil=Date.distantPast
+ private func spoken(_ phrase:String)->Action{
+ let a=parse(phrase,voice:true)
+ if a == .ignore && followUntil>Date() && !phrase.isEmpty{return parse(phrase,voice:false)}
+ return a
+ }
+ private var memory=[[String:String]]()
+ private let rec=SFSpeechRecognizer(locale:Locale(identifier:"ru-RU"))
+ func start(){
+ listening=true;status="Запрашиваю доступ";failures=0
+ Task{
+ let mic=await AVCaptureDevice.requestAccess(for:.audio)
+ guard listening else{return}
+ guard mic else{fail("Разреши доступ к микрофону в настройках конфиденциальности.");return}
+ let speech=await withCheckedContinuation{ c in SFSpeechRecognizer.requestAuthorization{c.resume(returning:$0)} }
+ guard listening else{return}
+ guard speech == .authorized else{fail("Разреши распознавание речи в настройках конфиденциальности.");return}
+ listen()
+ }
+ }
+ func fail(_ message:String){stop();reply=message}
+ func clear(){
+ generation+=1;debounce?.cancel();debounce=nil
+ if installed{engine.stop();engine.inputNode.removeTap(onBus:0);installed=false}
+ req?.endAudio();task?.cancel();task=nil;req=nil
+ }
+ func stop(){
+ listening=false;followUntil = .distantPast;clear();active+=1;busy=false;status="Микрофон выключен"
+ if speaker?.isRunning==true{speaker?.terminate()};speaker=nil
+ }
+ func listen(){
+ guard listening && !busy else{return}
+ clear()
+ guard let rec=rec,rec.isAvailable else{fail("Русское распознавание сейчас недоступно. Проверь настройки диктовки.");return}
+ guard network || rec.supportsOnDeviceRecognition else{fail("На этом Mac нет локального распознавания русского. Можно разрешить обработку речи Apple и включить микрофон снова.");return}
+ let r=SFSpeechAudioBufferRecognitionRequest();req=r
+ r.requiresOnDeviceRecognition = !network
+ r.shouldReportPartialResults=true;r.contextualStrings=["Джарвис","Сафари","Стим","Телеграм","Дискорд","чат джипити"]
+ let input=engine.inputNode, fmt=input.outputFormat(forBus:0)
+ guard fmt.sampleRate>0 && fmt.channelCount>0 else{fail("Нет доступного микрофона.");return}
+ input.installTap(onBus:0,bufferSize:1024,format:fmt){buffer,_ in r.append(buffer)}
+ installed=true
+ do{try engine.start()}catch{fail(error.localizedDescription);return}
+ let id=generation
+ status=followUntil>Date() ? "Слушаю команду без обращения" : "Слушаю • скажи «Джарвис» и команду"
+ Task{
+ try? await Task.sleep(nanoseconds:8100000000)
+ if generation==id && listening && followUntil<Date(){status="Слушаю • скажи «Джарвис» и команду"}
+ }
+ task=rec.recognitionTask(with:r){ [weak self] result,error in
+ let phrase=result?.bestTranscription.formattedString ?? ""
+ let final=result?.isFinal ?? false
+ Task{@MainActor in
+ guard let self=self,self.generation==id,self.listening else{return}
+ if !phrase.isEmpty{self.heard=phrase;self.failures=0}
+ if error != nil && phrase.isEmpty && (error as NSError?)?.code != 1110 {
+ self.failures+=1
+ if self.failures>=4{self.fail("Не удалось распознать речь. Проверь микрофон и языковые настройки.");return}
+ }
+ self.debounce?.cancel()
+ self.debounce=Task{
+ try? await Task.sleep(nanoseconds:final ? 50000000 : latency(self.spoken(phrase)))
+ guard !Task.isCancelled,id==self.generation else{return}
+ let a=self.spoken(phrase)
+ if a == .ignore {self.listen()}else{self.run(phrase,voice:true)}
+ }
+ }
+ }
+ }
+ func run(_ s:String,voice:Bool=false){
+ guard !busy else{return}
+ let a=voice ? spoken(s):parse(s,voice:false)
+ if a == .ignore{return}
+ followUntil = .distantPast;clear();heard=s;busy=true;status="Выполняю";active+=1
+ let id=active
+ Task{
+ let response=await perform(a)
+ guard id==active else{return}
+ reply=response
+ let skip=fast && (response=="Открываю." || response=="Готово." || response=="Открываю результаты поиска.")
+ if sound && !skip && !response.isEmpty {
+ status="Отвечаю"
+ let p=Process();p.executableURL=URL(fileURLWithPath:"/usr/bin/say")
+ p.arguments=["-v","Milena","-r","185"];let pipe=Pipe();p.standardInput=pipe;speaker=p
+ do{try p.run();pipe.fileHandleForWriting.write(Data(response.utf8));pipe.fileHandleForWriting.closeFile()
+ while p.isRunning && id==active{try? await Task.sleep(nanoseconds:100000000)}
+ }catch{status="Голос недоступен"}
+ }
+ guard id==active else{return}
+ if voice && a == .hello{followUntil=Date().addingTimeInterval(8)}
+ busy=false;status="Готов";if listening{listen()}
+ }
+ }
+ func perform(_ a:Action) async ->String {
+ switch a{
+ case .cancelTimer:countdown?.cancel();timerEnd=nil;return "Таймер отменён."
+ case .timer(let seconds):
+ countdown?.cancel();timerEnd=Date().addingTimeInterval(Double(seconds))
+ countdown=Task{
+ try? await Task.sleep(nanoseconds:UInt64(seconds)*1000000000)
+ guard !Task.isCancelled else{return}
+ self.timerEnd=nil;self.reply="Время вышло!"
+ NSSound(named:"Glass")?.play()
+ NSApp.requestUserAttention(.criticalRequest)
+ }
+ return "Таймер запущен."
+ case .hello:return "На связи, Кирилл."
+ case .stop:followUntil = .distantPast;listening=false;return "Микрофон выключен."
+ case .clock,.date:
+ let f=DateFormatter();f.locale=Locale(identifier:"ru_RU");f.dateFormat=a == .clock ? "HH:mm" : "EEEE, d MMMM";return f.string(from:Date())
+ case .battery:
+ let s=readTool("/usr/bin/pmset",["-g","batt"])
+ if let i=s.range(of:"[0-9]+%",options:.regularExpression){return "Заряд батареи "+String(s[i])};return "Не удалось узнать заряд."
+ case .volume,.step,.mute:
+ var cmd=""
+ switch a{
+ case .volume(let n):cmd="set volume output volume "+String(n)
+ case .step(let d):
+ guard let n=Int(readTool("/usr/bin/osascript",["-e","output volume of (get volume settings)"])) else{return "Громкость недоступна."}
+ cmd="set volume output volume "+String(max(0,min(100,n+d)))
+ case .mute(let yes):cmd=yes ? "set volume with output muted" : "set volume without output muted"
+ default:break
+ }
+ return readTool("/usr/bin/osascript",["-e",cmd])=="ERROR" ? "Не удалось изменить звук." : "Готово."
+ case .open(let name):
+ let dirs:[String:FileManager.SearchPathDirectory]=["загрузки":.downloadsDirectory,"документы":.documentDirectory,"рабочий стол":.desktopDirectory]
+ var url:URL?
+ if let d=dirs[name]{url=FileManager.default.urls(for:d,in:.userDomainMask).first}
+ if let bundle=apps[name] ?? links[name]{url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:bundle)}
+ if let link=sites[name]{url=URL(string:link)}
+ guard let u=url,NSWorkspace.shared.open(u) else{return "Не нашёл приложение или папку."}
+ return "Открываю."
+ case .search(let q):
+ var url=URLComponents(string:"https://www.google.com/search")!;url.queryItems=[URLQueryItem(name:"q",value:q)]
+ return NSWorkspace.shared.open(url.url!) ? "Открываю результаты поиска." : "Не удалось открыть браузер."
+ case .question(let q):return await chat(q)
+ default:return "Команда не знакома. Для разговора скажи «Джарвис, вопрос» и задай вопрос."
+ }
+ }
+ func chat(_ q:String) async ->String{
+ var r=URLRequest(url:URL(string:"http://127.0.0.1:11434/api/chat")!,timeoutInterval:80)
+ r.httpMethod="POST";r.setValue("application/json",forHTTPHeaderField:"Content-Type")
+ let user=["role":"user","content":q]
+ let msgs=[["role":"system","content":"Ты русскоязычный голосовой помощник Кирилла. Отвечай кратко, без разметки. Ты только беседуешь и не выполняешь действий."]]+memory.suffix(8)+[user]
+ do{
+ r.httpBody=try JSONSerialization.data(withJSONObject:["model":"qwen2.5:3b","stream":false,"messages":msgs,"options":["num_predict":160]])
+ let (data,_)=try await URLSession.shared.data(for:r)
+ if let j=try JSONSerialization.jsonObject(with:data) as? [String:Any],let m=j["message"] as? [String:Any],let t=m["content"] as? String{
+ memory += [user,["role":"assistant","content":t]];memory=Array(memory.suffix(8));return String(t.prefix(680))}
+ }catch{}
+ return "Для вопросов запусти Ollama с моделью qwen2.5:3b. Обычные команды работают отдельно."
+ }
+}
+struct Console:View{
+ @StateObject var pilot=Pilot()
+
+ let blue=Color(red:0.31,green:0.89,blue:0.98)
+ var body:some View {
+ VStack(spacing:16){
+ HStack{Text("J A R V I S").font(.system(size:18,weight:.heavy,design:.rounded));Spacer()
+ Menu("Программы"){
+ Button("Добавить программу…"){pilot.bind()}
+ ForEach(links.keys.sorted(),id: \.self){key in
+ Button("Убрать «"+key+"»"){links.removeValue(forKey:key);pilot.reply="Команда убрана."}
+ }
+ }.fixedSize()
+ Button("Команды"){pilot.guide.toggle()}.popover(isPresented:$pilot.guide){Text(help).padding(24).frame(width:410)}
+ Toggle("Голос",isOn:$pilot.sound).toggleStyle(.switch).controlSize(.small)}
+ HStack{
+ Toggle("Короткие ответы",isOn:$pilot.fast).controlSize(.small)
+ Spacer()
+ if let end=pilot.timerEnd{Text(end,style:.timer).monospacedDigit();Button("Отменить"){pilot.run("отмени таймер")}.disabled(pilot.busy)}
+ }.foregroundStyle(.secondary)
+ ZStack{
+ ForEach(0..<4){i in Circle().stroke(blue.opacity(0.18+0.12*Double(i)),style:StrokeStyle(lineWidth:i==1 ? 7:1,dash:i==2 ? [2,6]:[90,7])).padding(CGFloat(i*10))}
+ Circle().fill(blue.opacity(pilot.listening ? 0.26:0.07)).padding(38)
+ Image(systemName:pilot.busy ? "waveform" : pilot.listening ? "mic.fill":"mic.slash").font(.system(size:33)).foregroundStyle(blue)
+ }.frame(width:145,height:145).shadow(color:blue.opacity(0.4),radius:12)
+ Text(pilot.status).foregroundStyle(blue).font(.system(.body,design:.monospaced))
+ Text(pilot.heard.isEmpty ? "«Джарвис, открой Сафари»":pilot.heard).foregroundStyle(.secondary).lineLimit(1)
+ ScrollView{Text(pilot.reply).font(.system(size:19,weight:.medium)).multilineTextAlignment(.center).frame(maxWidth:.infinity)}.frame(height:78)
+ HStack{
+ TextField("Напиши команду без обращения…",text:$pilot.input).textFieldStyle(.plain).onSubmit{send()}
+ Button{send()}label:{Image(systemName:"arrow.up.circle.fill").font(.title2)}.buttonStyle(.plain).foregroundStyle(blue).disabled(pilot.busy)
+ }.padding(12).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
+ HStack{
+ Toggle("Разрешить распознавание через Apple",isOn:$pilot.network).disabled(pilot.listening).font(.caption)
+ Spacer()
+ Button(pilot.listening || pilot.busy ? "Остановить":"Включить микрофон"){
+ if pilot.listening || pilot.busy{pilot.stop()}else{pilot.start()}
+ }.buttonStyle(.borderedProminent).tint(pilot.listening ? .red:Color.teal).controlSize(.large)
+ }
+ }.padding(26).frame(width:550).background(RadialGradient(colors:[Color(red:0.04,green:0.16,blue:0.22),Color(red:0.025,green:0.05,blue:0.09)],center:.top,startRadius:0,endRadius:480)).preferredColorScheme(.dark).onDisappear{pilot.stop()}
+ }
+ func send(){if !pilot.input.isEmpty && !pilot.busy{pilot.run(pilot.input);pilot.input=""}}
+ var help:String{"""
+ Скажи «Джарвис» и команду одной фразой или после ответа дай команду в течение 8 секунд.
+ 
+ Открой Сафари, Телеграм, Дискорд, Стим, Роблокс, Заметки, настройки, почту, календарь, калькулятор, код, загрузки, документы или Ютуб.
+ 
+ Громкость 35 • Громче • Тише • Выключи звук • Включи звук
+ Таймер на 10 минут • Отмени таймер
+ Который час • Заряд • Какое сегодня число
+ Найди в интернете катки в Хожуве
+ Вопрос, как работает процессор? (Ollama)
+ Перестань слушать
+ 
+ При сетевом распознавании во время прослушивания звук может передаваться Apple. Останови микрофон, когда разговор закончен.
+ """}
+}
+class Delegate:NSObject,NSApplicationDelegate{
+ func applicationDidFinishLaunching(_ notification:Notification){NSApp.setActivationPolicy(.regular)
+ if CommandLine.arguments.contains("--smoke"){
+ DispatchQueue.main.asyncAfter(deadline:.now()+1.0){
+ print("Visible",NSApp.windows.filter{$0.isVisible}.count)
+ NSApp.terminate(nil)
+ }
+ }else{NSApp.activate(ignoringOtherApps:true)}}
+ func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
+}
+@main struct Jarvis:App{
+ @NSApplicationDelegateAdaptor(Delegate.self) var delegate
+ init(){if CommandLine.arguments.contains("--test"){testParser();exit(0)}}
+ var body:some Scene{Window("Jarvis",id:"main"){Console()}.windowResizability(.contentSize).windowStyle(.hiddenTitleBar)}
+}
