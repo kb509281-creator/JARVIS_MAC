@@ -547,10 +547,16 @@ struct Console:View{
  @ObservedObject var updates:Updates
  @ObservedObject var components=Components.shared
 
- let blue=Color(red:0.31,green:0.89,blue:0.98)
+ let ink=Color(white:0.94)
  var body:some View {
  VStack(spacing:16){
- HStack{Text("J A R V I S").font(.system(size:18,weight:.heavy,design:.rounded));Spacer()
+ HStack(alignment:.center){
+ VStack(alignment:.leading,spacing:4){Text("J A R V I S").font(.system(size:27,weight:.heavy,design:.rounded));Text("ПЕРСОНАЛЬНЫЙ АССИСТЕНТ").font(.system(size:10,weight:.medium,design:.monospaced)).foregroundStyle(.secondary)}
+ Spacer()
+ VStack(alignment:.trailing,spacing:4){Text("Версия "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4")).font(.system(.caption,design:.monospaced));Text("Сборка "+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—")).font(.caption2).foregroundStyle(.secondary)}
+ }
+ Divider().overlay(Color.white.opacity(0.10))
+ HStack{
  Menu("Программы"){
  Button("Город для погоды…"){chooseCity()}
  Button("Добавить программу…"){pilot.bind()}
@@ -587,23 +593,23 @@ struct Console:View{
  }.foregroundStyle(.secondary)
  HStack { Toggle("Микрофон при запуске",isOn:$pilot.autoListen).controlSize(.small);Spacer();Toggle("Смотреть окно при приветствии",isOn:$pilot.lookOnWake).controlSize(.small) }.foregroundStyle(.secondary)
  ZStack{
- ForEach(0..<4){i in Circle().stroke(blue.opacity(0.18+0.12*Double(i)),style:StrokeStyle(lineWidth:i==1 ? 7:1,dash:i==2 ? [2,6]:[90,7])).padding(CGFloat(i*10))}
- Circle().fill(blue.opacity(pilot.listening ? 0.26:0.07)).padding(38)
- Image(systemName:pilot.busy ? "waveform" : pilot.listening ? "mic.fill":"mic.slash").font(.system(size:33)).foregroundStyle(blue)
- }.frame(width:145,height:145).shadow(color:blue.opacity(0.4),radius:12)
- Text(pilot.status).foregroundStyle(blue).font(.system(.body,design:.monospaced))
+ ForEach(0..<4){i in Circle().stroke(ink.opacity(0.18+0.12*Double(i)),style:StrokeStyle(lineWidth:i==1 ? 7:1,dash:i==2 ? [2,6]:[90,7])).padding(CGFloat(i*10))}
+ Circle().fill(ink.opacity(pilot.listening ? 0.26:0.07)).padding(38)
+ Image(systemName:pilot.busy ? "waveform" : pilot.listening ? "mic.fill":"mic.slash").font(.system(size:33)).foregroundStyle(ink)
+ }.frame(width:145,height:145).shadow(color:ink.opacity(0.12),radius:12)
+ Text(pilot.status).foregroundStyle(ink).font(.system(.body,design:.monospaced))
  Text(pilot.heard.isEmpty ? "«Джарвис, открой Сафари»":pilot.heard).foregroundStyle(.secondary).lineLimit(3)
  ScrollView{Text(pilot.reply).font(.system(size:19,weight:.medium)).multilineTextAlignment(.center).frame(maxWidth:.infinity)}.frame(height:78)
  HStack{
  TextField("Спроси что угодно или дай команду…",text:$pilot.input).textFieldStyle(.plain).onSubmit{send()}
- Button{send()}label:{Image(systemName:"arrow.up.circle.fill").font(.title2)}.buttonStyle(.plain).foregroundStyle(blue).disabled(pilot.busy)
+ Button{send()}label:{Image(systemName:"arrow.up.circle.fill").font(.title2)}.buttonStyle(.plain).foregroundStyle(ink).disabled(pilot.busy)
  }.padding(12).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
  HStack{
  Toggle("Разрешить распознавание через Apple",isOn:$pilot.network).disabled(pilot.listening).font(.caption)
  Spacer()
  Button(pilot.listening || pilot.busy ? "Остановить":"Включить микрофон"){
  if pilot.listening || pilot.busy{pilot.stop()}else{pilot.start()}
- }.buttonStyle(.borderedProminent).tint(pilot.listening ? .red:Color.teal).controlSize(.large)
+ }.buttonStyle(.borderedProminent).tint(pilot.listening || pilot.busy ? Color(white:0.35):Color(white:0.22)).controlSize(.large)
  }
  HStack{
  Text(updates.status).font(.caption).foregroundStyle(.secondary)
@@ -615,7 +621,7 @@ struct Console:View{
  }
 
  }
- }.onAppear{pilot.launchPreferences()}.sheet(isPresented:$components.visible){Setup()}.padding(26).frame(width:590).background(RadialGradient(colors:[Color(red:0.04,green:0.16,blue:0.22),Color(red:0.025,green:0.05,blue:0.09)],center:.top,startRadius:0,endRadius:480)).preferredColorScheme(.dark)
+ }.onAppear{pilot.launchPreferences()}.sheet(isPresented:$components.visible){Setup()}.padding(26).frame(width:640).background(RadialGradient(colors:[Color(white:0.13),Color(white:0.045)],center:.top,startRadius:0,endRadius:520)).preferredColorScheme(.dark).tint(Color(white:0.70))
  }
  func send(){if !pilot.input.isEmpty && !pilot.busy{pilot.run(pilot.input);pilot.input=""}}
  var help:String{"""

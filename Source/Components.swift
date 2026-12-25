@@ -191,15 +191,15 @@ struct Setup:View{
  row(false,"Локальный ИИ  •  по желанию","Qwen 2.5 3B + движок Ollama  •  около 2,1 ГБ.\nДля свободных вопросов. Оставь 4 ГБ свободного места.",c.ai)
  if c.voice{Button("Послушать Дмитрия"){c.preview()}.disabled(c.working)}
  if c.working{HStack{ProgressView().controlSize(.small);Button("Отменить"){c.cancel()}}}
- Text(c.message).foregroundStyle(.cyan).lineLimit(5).fixedSize(horizontal:false,vertical:true)
+ Text(c.message).foregroundStyle(.white).lineLimit(5).fixedSize(horizontal:false,vertical:true)
  Text("Загрузка с GitHub и из реестра Ollama. Модули хранятся в папке JarvisLocal и запускаются на этом Mac. Системные разрешения на микрофон и распознавание запрашиваются отдельно.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
  }.padding(24).frame(width:520).preferredColorScheme(.dark)
  }
  func row(_ speech:Bool,_ title:String,_ detail:String,_ ready:Bool)->some View{
  VStack(alignment:.leading,spacing:8){
- HStack{Text(title).bold();Spacer();if ready{Image(systemName:"checkmark.circle.fill").foregroundStyle(.green)}}
+ HStack{Text(title).bold();Spacer();if ready{Image(systemName:"checkmark.circle.fill").foregroundStyle(.white)}}
  Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
- Button(ready ? "Переустановить":"Установить"){c.install(speech)}.buttonStyle(.borderedProminent).tint(.teal).disabled(c.working)
+ Button(ready ? "Переустановить":"Установить"){c.install(speech)}.buttonStyle(.borderedProminent).tint(Color(white:0.32)).disabled(c.working)
  }.padding(14).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
  }
 }

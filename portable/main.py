@@ -46,28 +46,57 @@ def listen_once(model_path: Path, cancel: threading.Event) -> str:
                 phrases.append(last)
     return "" if cancel.is_set() else " ".join(phrases)
 
-def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool):
+def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool, ui_test: bool = False):
     import tkinter as tk
     from tkinter import scrolledtext, filedialog, messagebox
     root = tk.Tk()
-    root.title("JARVIS • 1.4")
-    root.geometry("760x570")
-    root.minsize(480, 420)
-    root.configure(bg="#111111")
-    accent = "#F5F5F5"
-    tk.Label(root, text="J A R V I S", fg=accent, bg="#111111", font=("Arial", 24, "bold")).pack(pady=(15, 5))
+    from portable_update import VERSION, BUILD
+    root.title(f"Jarvis • {VERSION}")
+    root.geometry("800x640")
+    root.minsize(630, 510)
+    bg, panel, line, text, muted = "#101010", "#191919", "#363636", "#F5F5F5", "#B6B6B6"
+    root.configure(bg=bg)
+    root.option_add("*Font", "TkDefaultFont")
+    heading = tk.Frame(root,bg=bg)
+    heading.pack(fill=tk.X,padx=24,pady=(20,15))
+    identity = tk.Frame(heading,bg=bg)
+    identity.pack(side=tk.LEFT)
+    tk.Label(identity,text="J A R V I S",fg=text,bg=bg,font=("Arial",24,"bold")).pack(anchor="w")
+    tk.Label(identity,text="ПЕРСОНАЛЬНЫЙ АССИСТЕНТ",fg=muted,bg=bg,font=("Arial",9)).pack(anchor="w")
     status = tk.StringVar(value="Готов • текстовый режим")
-    tk.Label(root, textvariable=status, fg=accent, bg="#111111").pack()
-    transcript = scrolledtext.ScrolledText(root, bg="#1F1F1F", fg="white", wrap=tk.WORD, font=("Arial", 12), relief=tk.FLAT)
-    transcript.pack(fill=tk.BOTH, expand=True, padx=18, pady=12)
+    status_panel=tk.Frame(heading,bg=panel,highlightthickness=1,highlightbackground=line)
+    status_panel.pack(side=tk.RIGHT,ipadx=12,ipady=8)
+    tk.Label(status_panel,textvariable=status,fg=text,bg=panel,font=("Arial",10,"bold")).pack()
+    tk.Label(status_panel,text=f"Версия {VERSION}  /  сборка {BUILD}",fg=muted,bg=panel,font=("Arial",9)).pack()
+    divider=tk.Frame(root,bg=line,height=1); divider.pack(fill=tk.X,padx=24)
+    tk.Label(root,text="ДИАЛОГ",fg=muted,bg=bg,font=("Arial",10,"bold")).pack(anchor="w",padx=24,pady=(14,5))
+    transcript = scrolledtext.ScrolledText(root,bg=panel,fg=text,wrap=tk.WORD,font=("Arial",12),
+        relief=tk.FLAT,highlightthickness=1,highlightbackground=line,padx=16,pady=14,spacing1=2,spacing3=5,
+        selectbackground="#EEEEEE",selectforeground="#151515")
+    transcript.pack(fill=tk.BOTH,expand=True,padx=24,pady=(0,12))
+    transcript.tag_configure("role",foreground=muted,font=("Arial",10,"bold"))
+    transcript.tag_configure("body",foreground=text)
     transcript.configure(state=tk.DISABLED)
-    entry = tk.Entry(root, font=("Arial", 13))
-    entry.pack(fill=tk.X, padx=18)
-    bottom = tk.Frame(root, bg="#111111")
-    bottom.pack(fill=tk.X, padx=18, pady=12)
-    tts_enabled = tk.BooleanVar(value=False)
+    composer=tk.Frame(root,bg=panel,highlightbackground=line,highlightthickness=1)
+    composer.pack(fill=tk.X,padx=24)
+    entry=tk.Entry(composer,font=("Arial",13),bg=panel,fg=text,insertbackground=text,
+        selectbackground="#EEEEEE",selectforeground="#151515",relief=tk.FLAT,borderwidth=0)
+    entry.pack(side=tk.LEFT,fill=tk.X,expand=True,padx=12,pady=13)
+    bottom=tk.Frame(root,bg=bg)
+    bottom.pack(fill=tk.X,padx=24,pady=(12,5))
+    footer=tk.Frame(root,bg=bg)
+    footer.pack(fill=tk.X,padx=24,pady=(0,14))
+    def button(parent,label,command,primary=False):
+        return tk.Button(parent,text=label,command=command,
+            bg=text if primary else panel,fg=bg if primary else text,
+            activebackground="#D5D5D5" if primary else "#303030",
+            activeforeground=bg if primary else text,relief=tk.FLAT,bd=0,padx=12,pady=8,
+            highlightthickness=1,highlightbackground=line,highlightcolor="#EEEEEE",cursor="hand2",
+            font=("Arial",10,"bold" if primary else "normal"))
+    tts_enabled=tk.BooleanVar(value=False)
     if allow_tts:
-        tk.Checkbutton(bottom, text="Голосовые ответы", variable=tts_enabled, bg="#111111", fg=accent, selectcolor="#222222").pack(side=tk.RIGHT)
+        tk.Checkbutton(footer,text="Голосовые ответы",variable=tts_enabled,bg=bg,fg=muted,
+            activebackground=bg,activeforeground=text,selectcolor=panel,highlightthickness=0).pack(side=tk.RIGHT)
     results = queue.Queue()
     active: threading.Thread | None = None
     event = threading.Event()
@@ -77,7 +106,8 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool):
 
     def append(label, contents):
         transcript.configure(state=tk.NORMAL)
-        transcript.insert(tk.END, f"{label}: {contents}\n\n")
+        transcript.insert(tk.END, f"{label.upper()}\n", "role")
+        transcript.insert(tk.END, f"{contents}\n\n", "body")
         transcript.see(tk.END)
         transcript.configure(state=tk.DISABLED)
 
@@ -186,22 +216,28 @@ def desktop(jarvis: Jarvis, voice_model: Path | None, allow_tts: bool):
         root.clipboard_clear()
         root.clipboard_append(code)
         messagebox.showinfo("Локальное подключение браузера", "Код скопирован. Установи расширение browser-extension из папки Jarvis в Chrome/Edge и вставь код в его настройки. Данные вкладок не передаются. Код действует до закрытия Jarvis.")
-    tk.Button(bottom, text="Браузер", command=pair_browser).pack(side=tk.RIGHT,padx=6)
-    tk.Button(bottom, text="Отправить", command=send, bg="#F5F5F5", fg="#111111").pack(side=tk.LEFT, padx=(0, 7))
-    tk.Button(bottom, text="Стоп", command=stop).pack(side=tk.LEFT)
-    tk.Button(bottom, text="Проверить обновления", command=lambda:start("проверь обновления")).pack(side=tk.RIGHT,padx=6)
-    tk.Button(bottom, text="Папка поиска", command=lambda: (lambda p:start("папка поиска "+p) if p else None)(filedialog.askdirectory())).pack(side=tk.RIGHT,padx=6)
+    button(composer,"Отправить",send,True).pack(side=tk.RIGHT,padx=5,pady=5)
+    button(bottom,"Стоп",stop).pack(side=tk.LEFT,padx=(0,8))
     if voice_model:
-        tk.Button(bottom, text="Микрофон • 6 с", command=lambda: start(use_mic=True)).pack(side=tk.LEFT, padx=7)
+        button(bottom,"Микрофон · 6 с",lambda:start(use_mic=True),True).pack(side=tk.LEFT,padx=(0,8))
+    button(bottom,"Проверить обновления",lambda:start("проверь обновления")).pack(side=tk.RIGHT)
+    button(footer,"Браузер",pair_browser).pack(side=tk.LEFT,padx=(0,8))
+    button(footer,"Папка поиска",lambda:(lambda p:start("папка поиска "+p) if p else None)(filedialog.askdirectory())).pack(side=tk.LEFT,padx=(0,8))
+    button(footer,"Команды",lambda:start("команды")).pack(side=tk.LEFT)
     entry.bind("<Return>", send)
     root.protocol("WM_DELETE_WINDOW", quit_)
     root.after(250, poll)
     entry.focus_set()
+    if ui_test:
+        root.update_idletasks()
+        if root.winfo_width() < 630 or not entry.winfo_ismapped():raise RuntimeError("UI layout failed")
+        root.after(100,quit_)
     root.mainloop()
 
 def main():
     parser = argparse.ArgumentParser(description="Jarvis Portable • Python 3.11+")
     parser.add_argument("--intent-check",help="Print recognized command type without acting")
+    parser.add_argument("--ui-test", action="store_true", help="Open and close desktop using temporary state, without network or microphone")
     parser.add_argument("--self-test", action="store_true", help="Run offline smoke check")
     parser.add_argument("--cli", action="store_true", help="Text-only terminal mode")
     parser.add_argument("--data", type=Path, default=home_data(), help="Local state file")
@@ -215,6 +251,12 @@ def main():
         if not all(parse(s).kind == expected for s, expected in checks):
             raise SystemExit("FAIL: router")
         print("PASS: portable Jarvis router smoke test; no network or device access")
+        return
+    if args.ui_test:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            desktop(Jarvis(State(Path(tmp)/"state.json")),None,False,ui_test=True)
+        print("PASS: monochrome desktop UI")
         return
     jarvis = Jarvis(State(args.data))
     if args.cli:
